@@ -14,6 +14,7 @@
 - Keep SVG output well-formed when text contains control characters, and label very large ticks in scientific notation.
 - Apply `color:` in `Inkplot.line` and `Inkplot.scatter` when the data is not a list of records.
 - Extend the y axis so that `hline` values outside the data stay visible.
+- Add `format:` to `x_axis` and `y_axis` for custom tick labels.
 
 ## [0.3.1] - 2026-09-25
 

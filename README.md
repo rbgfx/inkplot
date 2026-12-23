@@ -43,6 +43,15 @@ end
 svg = chart.to_svg
 ```
 
+Pass a callable as `format:` to control tick labels. It receives the tick value: a number, a `Time`, or a category.
+
+```ruby
+chart = Inkplot.plot do |plot|
+  plot.y_axis(format: ->(value) { "#{(value * 100).round}%" })
+  plot.line(%w[Q1 Q2 Q3], [0.42, 0.55, 0.61])
+end
+```
+
 ## PNG output
 
 PNG rendering is optional and uses the pure Ruby [Tessel](https://github.com/rbgfx/tessel) and [Glyphic](https://github.com/rbgfx/glyphic) gems:
@@ -80,6 +89,7 @@ ruby examples/gallery.rb
 
 - `to_svg` returns a standalone SVG string; `save` writes `.svg` or `.png` files. `to_png` returns PNG bytes and `to_image` returns a `Tessel::Image`.
 - Paired x/y arrays must have the same length. Non-finite y values break line segments by default; use `gaps: :connect` to bridge them.
+- `hline` extends the y axis when its value is outside the data. Bar categories always use a band scale.
 - Explicit axis limits must be ordered. Log scales omit non-positive values. Time axes reject mixed time zones while preserving local daylight-saving transitions.
 - Invalid scales, colors, dimensions, and file extensions raise `ArgumentError`.
 - Charts provide `_repr_svg_` for notebook frontends and `to_inlay` for [Inlay](https://github.com/rbgfx/inlay); neither is a runtime dependency.

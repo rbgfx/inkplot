@@ -319,6 +319,18 @@ RSpec.describe Inkplot do
     expect(tick_labels(chart, "end")).to eq(%w[20 40])
   end
 
+  it "formats axis ticks with a callable" do
+    chart = Inkplot.plot do |plot|
+      plot.x_axis(format: ->(quarter) { "FY #{quarter}" })
+      plot.y_axis(format: ->(value) { "$#{value.round}k" })
+      plot.line(%w[Q1 Q2], [10, 30])
+    end
+
+    expect(tick_labels(chart, "middle")).to eq(["FY Q1", "FY Q2"])
+    expect(tick_labels(chart, "end")).to eq(%w[$10k $15k $20k $25k $30k])
+    expect { Inkplot.plot { |plot| plot.y_axis(format: "%d") } }.to raise_error(ArgumentError, /format/)
+  end
+
   def tick_labels(chart, anchor)
     size = anchor == "end" ? "11" : "10"
     REXML::XPath.match(REXML::Document.new(chart.to_svg), "/svg/text[@text-anchor='#{anchor}'][@font-size='#{size}']").map(&:text)

@@ -603,14 +603,16 @@ module Inkplot
 
     def title(value) = @title_text = value.to_s
 
-    def x_axis(label: nil, type: nil, scale: nil, min: nil, max: nil, order: nil)
+    def x_axis(label: nil, type: nil, scale: nil, min: nil, max: nil, order: nil, format: nil)
+      validate_format(format)
       @x_label_text = label.to_s if label
-      @x_options = { type:, scale:, min:, max:, order: }.compact
+      @x_options = { type:, scale:, min:, max:, order:, format: }.compact
     end
 
-    def y_axis(label: nil, type: nil, scale: nil, min: nil, max: nil)
+    def y_axis(label: nil, type: nil, scale: nil, min: nil, max: nil, format: nil)
+      validate_format(format)
       @y_label_text = label.to_s if label
-      @y_options = { type:, scale:, min:, max: }.compact
+      @y_options = { type:, scale:, min:, max:, format: }.compact
     end
 
     def legend(position: :top_right) = @legend_options = { position: position.to_sym }
@@ -675,6 +677,12 @@ module Inkplot
 
       @series << Series.new(type:, points:, label: label&.to_s, color: Theme.validate_color(color), options:)
       self
+    end
+
+    private
+
+    def validate_format(format)
+      raise ArgumentError, "axis format must respond to call" unless format.nil? || format.respond_to?(:call)
     end
   end
 
@@ -751,9 +759,11 @@ module Inkplot
       y_options = builder.y_options
       x_scale = build_scale(x_values, x_options, :x, series)
       y_scale = build_scale(y_values, y_options, :y, series)
+      x_label = x_options[:format] || x_scale.method(:format)
+      y_label = y_options[:format] || y_scale.method(:format)
       x_ticks = ticks(x_scale)
       y_ticks = ticks(y_scale)
-      left = (y_ticks.map { |tick| TextMetrics.width(y_scale.format(tick), 11) }.max.to_f.ceil + 14).clamp(42, 120)
+      left = (y_ticks.map { |tick| TextMetrics.width(y_label.call(tick), 11) }.max.to_f.ceil + 14).clamp(42, 120)
       bottom = 34
       bottom += 20 if builder.x_label_text
       left += 18 if builder.y_label_text
@@ -764,11 +774,11 @@ module Inkplot
       right = builder.legend_options[:position].to_s.end_with?("right") && legend_items.length > 1 ? legend_width + 18 : 18
       plot_width = width - right - left
       tick_gap = plot_width.to_f / [x_ticks.length - 1, 1].max
-      longest_tick = x_ticks.map { |tick| TextMetrics.width(x_scale.format(tick), 10) }.max.to_f
+      longest_tick = x_ticks.map { |tick| TextMetrics.width(x_label.call(tick), 10) }.max.to_f
       tick_stride = [(longest_tick / [tick_gap, 1].max).ceil, 1].max
       shown_ticks = x_ticks.each_index.select { |index| (index % tick_stride).zero? || index == x_ticks.length - 1 }
       shown_gap = plot_width.to_f / [shown_ticks.length - 1, 1].max
-      rotate_ticks = height >= 180 && shown_ticks.any? { |index| TextMetrics.width(x_scale.format(x_ticks[index]), 10) > shown_gap * 0.75 }
+      rotate_ticks = height >= 180 && shown_ticks.any? { |index| TextMetrics.width(x_label.call(x_ticks[index]), 10) > shown_gap * 0.75 }
       bottom += 42 if rotate_ticks
       raise ArgumentError, "chart dimensions are too small for labels or legend" if plot_width <= 0 || height - top - bottom <= 0
 
@@ -783,7 +793,7 @@ module Inkplot
         next unless y
 
         elements << { type: :line, class: "grid-line", points: [[left, y], [width - right, y]], stroke: colors[:grid], width: 1 }
-        elements << { type: :text, x: left - 8, y: y + 4, text: y_scale.format(tick), fill: colors[:axis], anchor: :end, size: 11 }
+        elements << { type: :text, x: left - 8, y: y + 4, text: y_label.call(tick).to_s, fill: colors[:axis], anchor: :end, size: 11 }
       end
       x_ticks.each_with_index do |tick, index|
         next unless shown_ticks.include?(index)
@@ -791,7 +801,7 @@ module Inkplot
         x = x_scale.map(tick)
         next unless x
 
-        label = x_scale.format(tick)
+        label = x_label.call(tick).to_s
         elements << { type: :line, class: "grid-line", points: [[x, top], [x, height - bottom]], stroke: colors[:grid], width: 1 } if x_scale.is_a?(Scales::Band)
         elements << { type: :text, x:, y: height - bottom + 18, text: label, fill: colors[:axis], anchor: rotate_ticks ? :end : :middle, size: 10,
                       rotate: rotate_ticks ? -45 : nil }
