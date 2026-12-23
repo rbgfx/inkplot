@@ -52,6 +52,18 @@ RSpec.describe "Inkplot PNG output" do
     expect(chart.to_image.bytes).to eq(center.to_image.bytes)
   end
 
+  it "draws a point in the corner of the plot whole" do
+    skip "tessel and glyphic are not on the load path" unless raster_dependencies?
+
+    image = Inkplot.scatter([0, 10], [0, 10], color: "#FF0000").to_image
+    pixels = image.bytes.unpack("N*").each_with_index.filter_map { |pixel, index| index.divmod(image.width) if pixel == 0xff0000ff }
+    corner, opposite = pixels.partition { |y, _x| y < image.height / 2 }
+
+    expect(corner.length).to eq(opposite.length)
+    expect(corner.length).to be > 25
+    expect(corner.map(&:last).minmax.reduce(:-)).to eq(corner.map(&:first).minmax.reduce(:-))
+  end
+
   it "renders every gallery chart at its own size" do
     skip "tessel and glyphic are not on the load path" unless raster_dependencies?
 

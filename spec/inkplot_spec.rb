@@ -339,6 +339,30 @@ RSpec.describe Inkplot do
     expect(tick_labels(chart, "end")).to eq(%w[0 20 40 60])
   end
 
+  it "accepts bar values as arrays and as named record columns" do
+    expected = Inkplot.bar({ "Ruby" => 42, "Go" => 20 }).to_svg
+    records = [{ id: 1, lang: "Ruby", stars: 42 }, { id: 2, lang: "Go", stars: 20 }]
+
+    expect(Inkplot.bar(%w[Ruby Go], [42, 20]).to_svg).to eq(expected)
+    expect(Inkplot.bar(records, x: :lang, y: :stars).to_svg).to eq(expected)
+    expect(Inkplot.bar(%w[Ruby Go], [42, 20], horizontal: true).to_svg).to eq(Inkplot.bar({ "Ruby" => 42, "Go" => 20 }, horizontal: true).to_svg)
+    expect { Inkplot.bar(%w[Ruby Go], [42]) }.to raise_error(ArgumentError, /same number/)
+  end
+
+  it "draws points on the edge of the plot whole and leaves out those outside" do
+    chart = Inkplot.plot do |plot|
+      plot.x_axis(min: 0, max: 10)
+      plot.scatter([0, 5, 10, 11, -1], [0, 5, 10, 5, 5])
+      plot.line([0, 10], [0, 10])
+    end
+    document = REXML::Document.new(chart.to_svg)
+    circles = REXML::XPath.match(document, "//*[local-name()='circle']")
+    clipped = REXML::XPath.match(document, "//*[local-name()='g'][@clip-path]//*[local-name()='path' or local-name()='circle']")
+
+    expect(circles.length).to eq(3)
+    expect(clipped.map(&:name)).to eq(["path"])
+  end
+
   it "keeps a right-hand legend beside the plot area" do
     %i[top_right bottom_right].each do |position|
       chart = Inkplot.plot do |plot|

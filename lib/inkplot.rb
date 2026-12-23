@@ -32,14 +32,10 @@ module Inkplot
       quick(:scatter, data, values, x:, y:, size:, color:, title:, x_label:, y_label:, **)
     end
 
-    def bar(data, horizontal: false, title: nil, x_label: nil, y_label: nil, **options)
+    def bar(data, values = nil, x: nil, y: nil, title: nil, x_label: nil, y_label: nil, **options)
       chart_options, mark_options = options.partition { |key, _| %i[width height theme].include?(key) }.map(&:to_h)
       builder = Builder.new(**chart_options, title:, x_label:, y_label:)
-      if horizontal
-        builder.bar(data, horizontal: true, **mark_options)
-      else
-        builder.bar(data, **mark_options)
-      end
+      builder.add(:bar, Data.points(data, values, x:, y:), **mark_options)
       Chart.new(builder)
     end
 

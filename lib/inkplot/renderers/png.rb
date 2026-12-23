@@ -78,7 +78,7 @@ module Inkplot
           Raster::PathFiller.fill(image, element[:points].map { |point| point.map { |value| value * factor } }, color(element[:fill]),
                                   clip: scaled_clip(clip), opacity: element[:opacity] || 1)
         when :circle
-          circle(image, element, factor, clip)
+          circle(image, element, factor)
         when :text
           text(image, element, factor, clip, fonts)
         end
@@ -107,7 +107,7 @@ module Inkplot
       end
       private_class_method :rect
 
-      def circle(image, element, factor, clip)
+      def circle(image, element, factor)
         cx = element[:cx] * factor
         cy = element[:cy] * factor
         radius = element[:r] * factor
@@ -115,15 +115,15 @@ module Inkplot
         border = color(element[:stroke]) if element[:stroke] && element[:stroke_width].to_f.positive?
         if border
           stroke_radius = element[:stroke_width] * factor / 2
-          circle_pixels(image, cx, cy, radius + stroke_radius, border, clip)
-          circle_pixels(image, cx, cy, [radius - stroke_radius, 0].max, pixels, clip)
+          circle_pixels(image, cx, cy, radius + stroke_radius, border)
+          circle_pixels(image, cx, cy, [radius - stroke_radius, 0].max, pixels)
         else
-          circle_pixels(image, cx, cy, radius, pixels, clip)
+          circle_pixels(image, cx, cy, radius, pixels)
         end
       end
       private_class_method :circle
 
-      def circle_pixels(image, cx, cy, radius, pixels, clip)
+      def circle_pixels(image, cx, cy, radius, pixels, clip = nil)
         top = [0, (cy - radius).floor].max
         bottom = [image.height - 1, (cy + radius).ceil].min
         if clip

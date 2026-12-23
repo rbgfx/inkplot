@@ -77,6 +77,13 @@ latencies = [12, 13, 15, 15, 18, 21, 26, 42]
 Inkplot.histogram(latencies, bins: :auto, x_label: "ms").save("latencies.svg")
 ```
 
+Pass two arrays, or name the columns of records with `x:` and `y:`:
+
+```ruby
+Inkplot.bar(%w[Ruby Go Rust], [42, 28, 34])
+Inkplot.bar([{ lang: "Ruby", stars: 42 }, { lang: "Go", stars: 28 }], x: :lang, y: :stars)
+```
+
 For dated data, configure the x axis with `type: :time`. `plot.annotate(x, y, "text")` places text at a data point; `hline` and `vline` can also carry labels.
 
 The [gallery](examples/gallery/README.md) contains 20 runnable examples. Regenerate its SVG previews with:

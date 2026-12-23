@@ -18,20 +18,16 @@ module Inkplot
                   %(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 #{width} #{height}" width="#{width}" height="#{height}" role="img" class="inkplot">),
                   %(<defs><clipPath id="plot-clip"><rect x="#{n(x)}" y="#{n(y)}" width="#{n(right - x)}" height="#{n(bottom - y)}"/></clipPath></defs>)]
         output.concat(scene.elements.map { |element| element_svg(element) }.compact)
-        output << %(<g class="series-marks" clip-path="url(#plot-clip)">)
-        current_series = nil
-        scene.marks.each do |mark|
-          content = element_svg(mark)
-          next unless content
-
-          if mark[:series_index] != current_series
-            output << "</g>" if current_series
-            current_series = mark[:series_index]
-            output << %(<g class="series series-#{current_series}" data-series="#{current_series}">) if current_series
-          end
-          output << content
+        output << %(<g class="series-marks">)
+        # Circles are drawn whole at the edge of the plot. Other marks are clipped.
+        scene.marks.chunk_while { |a, b| a[:series_index] == b[:series_index] && (a[:type] == :circle) == (b[:type] == :circle) }.each do |marks|
+          series = marks.first[:series_index]
+          names = %( class="series series-#{series}" data-series="#{series}") if series
+          clip = %( clip-path="url(#plot-clip)") unless marks.first[:type] == :circle
+          output << "<g#{names}#{clip}>"
+          output.concat(marks.filter_map { |mark| element_svg(mark) })
+          output << "</g>"
         end
-        output << "</g>" if current_series
         output << "</g>"
         output << "</svg>"
         output.join

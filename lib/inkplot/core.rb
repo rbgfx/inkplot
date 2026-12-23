@@ -945,6 +945,9 @@ module Inkplot
         end
       end
 
+      # Circles are not clipped, so points outside the plot are left out.
+      marks.reject! { |mark| mark[:type] == :circle && !(mark[:cx].round(3).between?(clip[0], clip[2]) && mark[:cy].round(3).between?(clip[1], clip[3])) }
+
       builder.notes.each do |note|
         color = note[:color] || colors[:axis]
         case note[:type]
