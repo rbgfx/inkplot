@@ -263,7 +263,7 @@ module Inkplot
     private_class_method :time_at
 
     def number_label(value)
-      return format("%.8g", value) if !value.zero? && value.abs < 1e-6
+      return format("%.8g", value) if (!value.zero? && value.abs < 1e-6) || value.abs >= 1e15
 
       value.to_i == value ? value.to_i.to_s : format("%.8f", value).sub(/0+\z/, "").sub(/\.\z/, "")
     end

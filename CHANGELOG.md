@@ -11,6 +11,7 @@
 - Keep numeric axes numeric when a series contains `nil` or `NaN`. They were drawn as unordered categories, and bar charts raised an error.
 - Draw bars and histograms on logarithmic value axes, and accept `Date` and `Time` bar categories.
 - Draw scatter points of different sizes at the same position in PNG output.
+- Keep SVG output well-formed when text contains control characters, and label very large ticks in scientific notation.
 
 ## [0.3.1] - 2026-09-25
 

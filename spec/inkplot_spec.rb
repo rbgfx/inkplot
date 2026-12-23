@@ -295,6 +295,16 @@ RSpec.describe Inkplot do
     end.to raise_error(ArgumentError, /band scale/)
   end
 
+  it "removes characters that XML cannot represent" do
+    svg = Inkplot.line([1, 2], title: "a\u0000b\u001Bc\uFFFEd").to_svg
+
+    expect(REXML::Document.new(svg).to_s).to include(">abcd<")
+  end
+
+  it "labels very large ticks in scientific notation" do
+    expect(tick_labels(Inkplot.line([1e300, 3e300]), "end")).to eq(%w[1e+300 1.5e+300 2e+300 2.5e+300 3e+300])
+  end
+
   def tick_labels(chart, anchor)
     size = anchor == "end" ? "11" : "10"
     REXML::XPath.match(REXML::Document.new(chart.to_svg), "/svg/text[@text-anchor='#{anchor}'][@font-size='#{size}']").map(&:text)
