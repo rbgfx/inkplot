@@ -691,8 +691,8 @@ module Inkplot
       add(:line, points(x, y, error:), label:, color:, dash:, gaps:, cap:, join:, **)
     end
 
-    def scatter(x, y = nil, label: nil, color: nil, size: nil, error: nil, **)
-      add(:scatter, points(x, y, size:, error:), label:, color:, **)
+    def scatter(x, y = nil, label: nil, color: nil, size: nil, radius: 4, error: nil, **)
+      add(:scatter, points(x, y, size:, error:), label:, color:, radius:, **)
     end
 
     def area(x, y = nil, label: nil, color: nil, **)
@@ -754,6 +754,11 @@ module Inkplot
 
         options[:width] = Data.number(options[:width] || 2)
         raise ArgumentError, "line width must be finite and positive" unless options[:width]&.positive?
+      end
+
+      if type == :scatter
+        options[:radius] = Data.number(options[:radius] || 4)
+        raise ArgumentError, "point radius must be finite and positive" unless options[:radius]&.positive?
       end
 
       @series << Series.new(type:, points:, label: label&.to_s, color: Theme.validate_color(color), options:)
@@ -1099,9 +1104,9 @@ module Inkplot
           valid = drawable.compact
           range = valid.filter_map { |_, _, point| point[:size] }.minmax
           valid.each do |px, py, point|
-            radius = 4
+            radius = item.options[:radius]
             radius += (point[:size] - range[0]) / (range[1] - range[0]) * 5 if point[:size] && range && range[1] > range[0]
-            marks << { type: :circle, class: "series-point", series_index: index, cx: px, cy: py, r: radius, fill: color, stroke: colors[:background], stroke_width: 1 }
+            marks << { type: :circle, class: "series-point", series_index: index, cx: px, cy: py, r: radius, fill: color, stroke: colors[:background], stroke_width: [radius / 4.0, 1].min }
           end
         end
       end

@@ -496,6 +496,14 @@ RSpec.describe Inkplot do
     expect(clipped.map(&:name)).to eq(["path"])
   end
 
+  it "draws scatter points with a chosen radius" do
+    radii = ->(chart) { REXML::XPath.match(REXML::Document.new(chart.to_svg), "//*[@class='series-point']").map { |point| point.attributes["r"] } }
+    expect(radii.call(Inkplot.scatter([1, 2], [3, 4], radius: 1.5))).to eq(%w[1.5 1.5])
+    expect(radii.call(Inkplot.plot { |plot| plot.scatter([1, 2], [3, 4], size: [1, 9], radius: 2) })).to eq(%w[2 7])
+    expect(radii.call(Inkplot.scatter([1, 2], [3, 4]))).to eq(%w[4 4])
+    [0, -1, "wide", Float::NAN].each { |radius| expect { Inkplot.scatter([1], [1], radius:) }.to raise_error(ArgumentError, /point radius/) }
+  end
+
   it "keeps a right-hand legend beside the plot area" do
     %i[top_right bottom_right].each do |position|
       chart = Inkplot.plot do |plot|

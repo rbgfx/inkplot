@@ -84,6 +84,17 @@ Inkplot.bar(%w[Ruby Go Rust], [42, 28, 34])
 Inkplot.bar([{ lang: "Ruby", stars: 42 }, { lang: "Go", stars: 28 }], x: :lang, y: :stars)
 ```
 
+### Scatter points
+
+`size:` in `scatter` maps a number for each point, or a column of the records, to larger dots. `radius:` sets the smallest dot in pixels. The default is 4, and a smaller value keeps thousands of points apart:
+
+```ruby
+random = Random.new(1)
+sizes = Array.new(3000) { random.rand * 100 }
+times = sizes.map { |size| (size * 2) + (random.rand * 60) }
+Inkplot.scatter(sizes, times, radius: 1.5, x_label: "KB", y_label: "ms").save("requests.svg")
+```
+
 ### Error bars
 
 `line`, `scatter`, and `bar` take `error:`, the distance from each value to the ends of its error bar. Pass one number for all points, or an array with a number, a `[below, above]` pair, or `nil` for each point. With records, name a column:

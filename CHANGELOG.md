@@ -18,6 +18,7 @@
 - Accept two arrays, or records with `x:` and `y:`, in `Inkplot.bar`.
 - Add `format:` to `x_axis` and `y_axis` for custom tick labels.
 - Add `error:` to `line`, `scatter`, and `bar` for error bars.
+- Add `radius:` to `scatter` for smaller dots in charts with many points.
 - Add box plots with `Inkplot.box` and `plot.box`.
 - Add heatmaps with `Inkplot.heatmap` and `plot.heatmap`, and `order:` for the categories of `y_axis`.
 
