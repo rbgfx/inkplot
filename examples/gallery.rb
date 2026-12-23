@@ -66,14 +66,14 @@ module InkplotGallery
         p.annotate(38, 8, "engaged")
       end],
       ["21-error-bars", Inkplot.plot(title: "Benchmark runs with standard deviation") do |p|
-        p.y_axis(label: "Runs/s")
+        p.y_axis(label: "Runs per second")
         p.bar(%w[Parse Render Encode], [410, 610, 280], label: "Ruby 3.4", error: [22, 60, 12])
         p.bar(%w[Parse Render Encode], [480, 720, 330], label: "Ruby 4.0", error: [18, 45, 25])
       end],
       ["22-box-plot", Inkplot.box({
-                                    "GET /login" => [21, 24, 25, 27, 28, 30, 31, 33, 36, 64],
-                                    "GET /search" => [48, 70, 82, 95, 101, 118, 124, 140, 171, 290],
-                                    "POST /orders" => [55, 61, 66, 70, 72, 75, 79, 84, 90, 97]
+                                    "Login" => [21, 24, 25, 27, 28, 30, 31, 33, 36, 64],
+                                    "Search" => [48, 70, 82, 95, 101, 118, 124, 140, 171, 290],
+                                    "Orders" => [55, 61, 66, 70, 72, 75, 79, 84, 90, 97]
                                   }, title: "Latency by endpoint", y_label: "ms")]
     ]
   end
