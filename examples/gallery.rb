@@ -74,7 +74,12 @@ module InkplotGallery
                                     "Login" => [21, 24, 25, 27, 28, 30, 31, 33, 36, 64],
                                     "Search" => [48, 70, 82, 95, 101, 118, 124, 140, 171, 290],
                                     "Orders" => [55, 61, 66, 70, 72, 75, 79, 84, 90, 97]
-                                  }, title: "Latency by endpoint", y_label: "ms")]
+                                  }, title: "Latency by endpoint", y_label: "ms")],
+      ["23-heatmap", Inkplot.heatmap({
+                                       "Cat" => { "Cat" => 50, "Dog" => 7, "Bird" => 1 },
+                                       "Dog" => { "Cat" => 11, "Dog" => 41, "Bird" => 0 },
+                                       "Bird" => { "Cat" => 2, "Dog" => 3, "Bird" => 29 }
+                                     }, title: "Predicted animals", x_label: "Predicted", y_label: "Actual")]
     ]
   end
 end

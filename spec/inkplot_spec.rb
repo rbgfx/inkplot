@@ -251,7 +251,7 @@ RSpec.describe Inkplot do
     require_relative "../examples/gallery"
 
     charts = InkplotGallery.charts
-    expect(charts.length).to eq(22)
+    expect(charts.length).to eq(23)
     expect(charts.map { |_, chart| REXML::Document.new(chart.to_svg).root.name }.uniq).to eq(["svg"])
     charts.each do |name, chart|
       expect(File.read(File.join(__dir__, "../examples/gallery/#{name}.svg"))).to eq(chart.to_svg)
@@ -434,6 +434,52 @@ RSpec.describe Inkplot do
     sideways = Inkplot.box(lists, horizontal: true)
     expect(tick_labels(sideways, "end")).to eq(%w[a b])
     expect(tick_labels(sideways, "middle")).to eq(%w[0 2 4 6 8 10])
+  end
+
+  it "draws a heatmap with one shaded cell for each value, from the first row down" do
+    table = { "cat" => { "cat" => 50, "dog" => 0 }, "dog" => { "cat" => 10, "dog" => nil } }
+    chart = Inkplot.heatmap(table, color: "#000000")
+    document = REXML::Document.new(chart.to_svg)
+    cells = REXML::XPath.match(document, "//*[@class='heatmap-cell']").map { |cell| [cell.attributes["x"].to_f, cell.attributes["y"].to_f, cell.attributes["fill"]] }
+    values = REXML::XPath.match(document, "//*[@class='series-marks']//*[local-name()='text']").map(&:text)
+
+    expect(cells.map(&:last)).to eq(%w[#000000 #EBEBEB #BCBCBC])
+    expect(cells[0][0]).to eq(cells[2][0])
+    expect(cells[0][0]).to be < cells[1][0]
+    expect(cells[0][1]).to eq(cells[1][1])
+    expect(cells[0][1]).to be < cells[2][1]
+    expect(values).to eq(%w[50 0 10])
+    expect(tick_labels(chart, "end")).to eq(%w[dog cat])
+
+    records = table.flat_map { |row, columns| columns.map { |column, count| { actual: row, guess: column, count: } } }
+    expect(Inkplot.heatmap(records, x: :guess, y: :actual, value: :count, color: "#000000").to_svg).to eq(chart.to_svg)
+  end
+
+  it "orders heatmap rows, formats the values, and leaves out text that does not fit" do
+    records = (0...80).map { |index| { week: index, day: %w[Tue Mon][index % 2], count: index } }
+    draw = lambda do |data|
+      Inkplot.plot do |plot|
+        plot.y_axis(order: %w[Mon Tue Wed])
+        plot.heatmap(data, x: :week, y: :day, value: :count, format: ->(value) { "#{value.to_i}x" })
+      end
+    end
+    texts = ->(chart) { REXML::XPath.match(REXML::Document.new(chart.to_svg), "//*[local-name()='text']").map(&:text) }
+
+    expect(tick_labels(draw.call(records), "end").first(2)).to eq(%w[Tue Mon])
+    expect(texts.call(draw.call(records)).grep(/x/)).to eq(%w[0x 79x])
+    expect(texts.call(draw.call(records.first(3))).grep(/x/)).to eq(%w[0x 2x 0x 1x 2x])
+    expect(texts.call(draw.call(records.first(1))).grep(/x/)).to eq(%w[0x 0x 0x])
+  end
+
+  it "rejects heatmaps that cannot be drawn" do
+    table = { "a" => { "b" => 1 } }
+    [[1, 2], { "a" => 1 }, {}, [{ x: 1, y: 2 }]].each { |data| expect { Inkplot.heatmap(data) }.to raise_error(ArgumentError, /hash of rows/) }
+    expect { Inkplot.heatmap({ "a" => { "b" => nil } }) }.to raise_error(ArgumentError, /finite numeric value/)
+    repeated = [{ x: 1, y: 2, n: 3 }, { x: 1, y: 2, n: 4 }]
+    expect { Inkplot.heatmap(repeated, x: :x, y: :y, value: :n) }.to raise_error(ArgumentError, /more than one value for x 1 and y 2/)
+    expect { Inkplot.plot { |plot| plot.heatmap(table).line([1, 2]) } }.to raise_error(ArgumentError, /cannot share/)
+    expect { Inkplot.plot { |plot| plot.line([1, 2]).heatmap(table) } }.to raise_error(ArgumentError, /cannot share/)
+    expect { Inkplot.plot { |plot| plot.x_axis(scale: :log) && plot.heatmap(table) }.to_svg }.to raise_error(ArgumentError, /band scale/)
   end
 
   it "draws points on the edge of the plot whole and leaves out those outside" do

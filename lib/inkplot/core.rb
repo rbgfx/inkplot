@@ -80,6 +80,28 @@ module Inkplot
     end
   end
 
+  module Heatmap
+    module_function
+
+    # Accepts a hash of rows that map column names to values, or records with named columns.
+    def points(data, x: nil, y: nil, value: nil)
+      cells = if x && y && value && Data.records?(data)
+                Data.rows(data, x:, y: value, group: y).map { |row| { x: row[:x], y: row[:group], value: row[:y] } }
+              elsif data.is_a?(Hash) && data.any? && data.values.all?(Hash)
+                data.flat_map { |row, columns| columns.map { |column, cell| { x: column, y: row, value: Data.number(cell) } } }
+              else
+                raise ArgumentError, "heatmap needs a hash of rows such as { row => { column => value } }, or records with x:, y:, and value:"
+              end
+      cells = cells.reject { |cell| cell[:x].nil? || cell[:y].nil? }
+      raise ArgumentError, "heatmap needs at least one finite numeric value" unless cells.any? { |cell| cell[:value] }
+
+      repeated = cells.group_by { |cell| [cell[:x], cell[:y]] }.find { |_, group| group.length > 1 }&.first
+      raise ArgumentError, "heatmap has more than one value for x #{repeated[0].inspect} and y #{repeated[1].inspect}" if repeated
+
+      cells
+    end
+  end
+
   module Histogram
     module_function
 
@@ -657,10 +679,10 @@ module Inkplot
       @x_options = { type:, scale:, min:, max:, order:, format: }.compact
     end
 
-    def y_axis(label: nil, type: nil, scale: nil, min: nil, max: nil, format: nil)
+    def y_axis(label: nil, type: nil, scale: nil, min: nil, max: nil, order: nil, format: nil)
       validate_format(format)
       @y_label_text = label.to_s if label
-      @y_options = { type:, scale:, min:, max:, format: }.compact
+      @y_options = { type:, scale:, min:, max:, order:, format: }.compact
     end
 
     def legend(position: :top_right) = @legend_options = { position: position.to_sym }
@@ -689,6 +711,11 @@ module Inkplot
       add(:box, BoxPlot.points(categories, values), label:, color:, horizontal:)
     end
 
+    def heatmap(data, x: nil, y: nil, value: nil, color: nil, format: nil)
+      validate_format(format)
+      add(:heatmap, Heatmap.points(data, x:, y:, value:), color:, format:)
+    end
+
     def histogram(values, bins: :auto, label: nil, color: nil)
       add(:histogram, Histogram.points(values, bins), label:, color:)
     end
@@ -713,7 +740,8 @@ module Inkplot
 
     def add(type, points, label: nil, color: nil, **options)
       type = type.to_sym
-      raise ArgumentError, "unsupported chart mark: #{type}" unless %i[line scatter bar box area step histogram].include?(type)
+      raise ArgumentError, "unsupported chart mark: #{type}" unless %i[line scatter bar box area step histogram heatmap].include?(type)
+      raise ArgumentError, "a heatmap cannot share its chart with other marks" if @series.any? { |item| item.type == :heatmap } || (type == :heatmap && @series.any?)
       raise ArgumentError, "error bars need a line, scatter, or bar mark" if options[:error]
       raise ArgumentError, "error bars cannot be drawn on stacked bars" if options[:stacked] && points.any? { |point| point[:low] }
       raise ArgumentError, "gaps must be :break or :connect" if options[:gaps] && !%i[break connect].include?(options[:gaps])
@@ -786,6 +814,64 @@ module Inkplot
     def series = builder.series
   end
 
+  # Colors the cells of a heatmap from a tint of the background to the full color.
+  class HeatScale
+    KEY_STEPS = 32
+
+    def initialize(series, theme)
+      @cells = series.points.select { |point| point[:value] }
+      @background = rgb(Theme.colors(theme)[:background])
+      @color = rgb(series.color || Theme.series_color(0, theme))
+      @low, @high = @cells.map { |point| point[:value] }.minmax
+      @format = series.options[:format] || Ticks.method(:number_label)
+    end
+
+    def key_width = labels.map { |label| TextMetrics.width(label, 10) }.max.ceil + 36
+
+    def key((_left, top, right, bottom), text_color)
+      step = (bottom - top) / KEY_STEPS.to_f
+      colors = @low == @high ? [1.0] * KEY_STEPS : Array.new(KEY_STEPS) { |index| index / (KEY_STEPS - 1.0) }
+      # Every step reaches down to the bottom, below the steps that follow, so no seam shows.
+      steps = colors.each_with_index.reverse_each.map do |fraction, index|
+        { type: :rect, class: "heatmap-key", x: right + 12, y: bottom - ((index + 1) * step), width: 10, height: (index + 1) * step, fill: hex(blend(fraction)) }
+      end
+      steps + [bottom, top + 9].zip(labels).map { |y, text| { type: :text, x: right + 27, y:, text:, fill: text_color, anchor: :start, size: 10 } }
+    end
+
+    def cells(x_scale, y_scale)
+      width = x_scale.bandwidth
+      height = y_scale.bandwidth
+      texts = @cells.map { |point| @format.call(point[:value]).to_s }
+      fits = height >= 14 && texts.all? { |text| TextMetrics.width(text, 11) <= width - 4 }
+      gap = [width, height].min > 4 ? 1 : 0
+      @cells.zip(texts).flat_map do |point, text|
+        x = x_scale.map(point[:x])
+        y = y_scale.map(point[:y])
+        fill = blend(@low == @high ? 1.0 : (point[:value] - @low) / (@high - @low))
+        cell = { type: :rect, class: "heatmap-cell", series_index: 0, x: x - (width / 2), y: y - (height / 2), width: width - gap, height: height - gap, fill: hex(fill) }
+        fits ? [cell, { type: :text, series_index: 0, x:, y: y + 4, text:, fill: text_color(fill), anchor: :middle, size: 11 }] : [cell]
+      end
+    end
+
+    private
+
+    def labels = [@low, @high].map { |value| @format.call(value).to_s }
+
+    def rgb(color) = Renderers::PNG.send(:color, color).first(3)
+
+    def hex(channels) = "##{channels.pack("C3").unpack1("H*").upcase}"
+
+    def blend(fraction)
+      share = 0.08 + (0.92 * fraction)
+      @background.zip(@color).map { |from, to| (from + ((to - from) * share)).round }
+    end
+
+    def text_color(fill)
+      brightness = (0.299 * fill[0]) + (0.587 * fill[1]) + (0.114 * fill[2])
+      brightness > 140 ? "#20242B" : "#FFFFFF"
+    end
+  end
+
   module SceneBuilder
     module_function
 
@@ -812,7 +898,8 @@ module Inkplot
         y_values = series.flat_map { |item| item.points.map { |point| point[:x] } }
         x_values.concat(stacked_totals(series)) if series.any? { |item| item.options[:stacked] }
       end
-      y_values += builder.notes.filter_map { |note| note[:value] if note[:type] == :hline } unless horizontal
+      heatmap = series.first if series.first.type == :heatmap
+      y_values += builder.notes.filter_map { |note| note[:value] if note[:type] == :hline } unless horizontal || heatmap
       x_options = builder.x_options
       y_options = builder.y_options
       x_scale = build_scale(x_values, x_options, :x, series)
@@ -832,6 +919,8 @@ module Inkplot
       legend_width = legend_items.map { |label, _| TextMetrics.width(label, 11) }.max.to_f.ceil + 30
       show_legend = legend_items.length > 1 || (legend_items.length == 1 && builder.legend_options[:show_single])
       right = builder.legend_options[:position].to_s.end_with?("right") && show_legend ? legend_width + 18 : 18
+      heat = HeatScale.new(heatmap, builder.theme) if heatmap
+      right = heat.key_width if heat
       # The last tick label is centered on the right edge of the plot.
       right = [right, (TextMetrics.width(x_label.call(x_ticks.last), 10) / 2).ceil + 4].max if x_scale.is_a?(Scales::Linear)
       plot_width = width - right - left
@@ -865,7 +954,7 @@ module Inkplot
         y = y_scale.map(tick)
         next unless y
 
-        elements << { type: :line, class: "grid-line", points: [[left, y], [width - right, y]], stroke: colors[:grid], width: 1 }
+        elements << { type: :line, class: "grid-line", points: [[left, y], [width - right, y]], stroke: colors[:grid], width: 1 } unless heatmap
         elements << { type: :text, x: left - 8, y: y + 4, text: TextMetrics.fit(y_label.call(tick), y_label_width, 11), fill: colors[:axis], anchor: :end, size: 11 }
       end
       x_ticks.each_with_index do |tick, index|
@@ -876,7 +965,7 @@ module Inkplot
 
         room = rotate_ticks ? [x_label_width, (x - 11) * Math.sqrt(2)].min : x_label_width
         label = TextMetrics.fit(x_label.call(tick), room, 10)
-        elements << { type: :line, class: "grid-line", points: [[x, top], [x, height - bottom]], stroke: colors[:grid], width: 1 } if band
+        elements << { type: :line, class: "grid-line", points: [[x, top], [x, height - bottom]], stroke: colors[:grid], width: 1 } if band && !heatmap
         elements << { type: :text, x:, y: height - bottom + 18, text: label, fill: colors[:axis], anchor: rotate_ticks ? :end : :middle, size: 10,
                       rotate: rotate_ticks ? -45 : nil }
       end
@@ -887,6 +976,11 @@ module Inkplot
                       size: 11 }
       end
       elements << { type: :text, x: 14, y: height / 2.0, text: builder.y_label_text, fill: colors[:foreground], anchor: :middle, size: 11, rotate: -90 } if builder.y_label_text
+
+      if heat
+        elements.concat(heat.key(clip, colors[:axis]))
+        marks.concat(heat.cells(x_scale, y_scale))
+      end
 
       bars = series.select { |item| banded?(item) }
       bar_index = 0
@@ -1101,17 +1195,20 @@ module Inkplot
     def build_scale(values, options, axis, series)
       explicit = options[:scale] || options[:type]
       horizontal_bar = series.any? { |item| banded?(item) && item.options[:horizontal] }
-      bar_band = series.any? { |item| banded?(item) && ((item.options[:horizontal] && axis == :y) || (!item.options[:horizontal] && axis == :x)) }
+      heatmap = series.any? { |item| item.type == :heatmap }
+      bar_band = heatmap || series.any? { |item| banded?(item) && ((item.options[:horizontal] && axis == :y) || (!item.options[:horizontal] && axis == :x)) }
       histogram_axis = axis == :x && series.any? { |item| item.type == :histogram }
       value_axis = axis == (horizontal_bar ? :x : :y)
       if bar_band && explicit && explicit != :band
-        raise ArgumentError, "bar and box categories must use a band scale"
+        raise ArgumentError, "bar, box, and heatmap categories must use a band scale"
       elsif histogram_axis && explicit == :band
         raise ArgumentError, "histogram x axis must use a numeric scale"
       elsif explicit == :time || explicit == "time" || (explicit.nil? && !bar_band && values.any? { |value| value.is_a?(::Time) || value.is_a?(Date) })
         Scales::Time.new(values, options)
       elsif explicit == :band || (explicit.nil? && !histogram_axis && (bar_band || values.any? { |value| !value.nil? && !value.is_a?(Numeric) && !Data.number(value) }))
-        Scales::Band.new(values, options)
+        scale = Scales::Band.new(values, options)
+        # A table reads from the top, while the y axis starts at the bottom.
+        heatmap && axis == :y ? Scales::Band.new(scale.domain.reverse) : scale
       elsif explicit == :log
         warn "Inkplot ignores zero and negative values on a log axis." if values.any? { |value| (number = Data.number(value)) && !number.positive? }
         options = { min: log_minimum(values) }.compact.merge(options) if value_axis && series.any? { |item| %i[bar histogram].include?(item.type) }

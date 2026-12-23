@@ -19,6 +19,7 @@
 - Add `format:` to `x_axis` and `y_axis` for custom tick labels.
 - Add `error:` to `line`, `scatter`, and `bar` for error bars.
 - Add box plots with `Inkplot.box` and `plot.box`.
+- Add heatmaps with `Inkplot.heatmap` and `plot.heatmap`, and `order:` for the categories of `y_axis`.
 
 ## [0.3.2] - 2026-09-26
 

@@ -49,6 +49,13 @@ module Inkplot
       Chart.new(builder)
     end
 
+    def heatmap(data, x: nil, y: nil, value: nil, title: nil, x_label: nil, y_label: nil, **options)
+      chart_options, mark_options = options.partition { |key, _| %i[width height theme].include?(key) }.map(&:to_h)
+      builder = Builder.new(**chart_options, title:, x_label:, y_label:)
+      builder.heatmap(data, x:, y:, value:, **mark_options)
+      Chart.new(builder)
+    end
+
     def histogram(data, bins: :auto, title: nil, x_label: nil, y_label: nil, **options)
       chart_options, mark_options = options.partition { |key, _| %i[width height theme].include?(key) }.map(&:to_h)
       builder = Builder.new(**chart_options, title:, x_label:, y_label:)

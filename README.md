@@ -8,7 +8,7 @@
   <a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-MIT-750014.svg" alt="MIT license"></a>
 </p>
 
-Inkplot draws line, scatter, bar, area, histogram, step, and box plot charts without runtime dependencies. SVG output uses only Ruby's standard library; optional PNG output needs `tessel` and `glyphic`.
+Inkplot draws line, scatter, bar, area, histogram, step, box plot, and heatmap charts without runtime dependencies. SVG output uses only Ruby's standard library; optional PNG output needs `tessel` and `glyphic`.
 
 ## Install
 
@@ -110,11 +110,39 @@ Inkplot.box(latency, y_label: "ms").save("latency.svg")
 
 Use `horizontal: true` for long category names, and call `plot.box` more than once with a `label:` to compare groups. `Inkplot.box` also accepts records with `x:` for the category and `y:` for the value.
 
+### Heatmaps
+
+`heatmap` colors one cell for each pair of categories. Pass a hash of rows, such as a confusion matrix. Cells show their values when the text fits, and a key beside the plot shows the range:
+
+```ruby
+answers = {
+  "cat" => { "cat" => 50, "dog" => 7 },
+  "dog" => { "cat" => 11, "dog" => 41 }
+}
+Inkplot.heatmap(answers, x_label: "Predicted", y_label: "Actual").save("confusion.svg")
+```
+
+With records, name the columns with `x:`, `y:`, and `value:`. Rows and columns appear in the order of the data unless an axis has an `order:`, as in this calendar:
+
+```ruby
+require "date"
+
+commits = (Date.new(2026, 1, 1)..Date.new(2026, 6, 30)).map do |date|
+  { week: date.cweek, day: date.strftime("%a"), count: date.yday % 9 }
+end
+chart = Inkplot.plot(width: 720, height: 200) do |plot|
+  plot.y_axis(order: %w[Mon Tue Wed Thu Fri Sat Sun])
+  plot.heatmap(commits, x: :week, y: :day, value: :count, color: "green")
+end
+```
+
+`color:` sets the color of the highest value, and `format:` takes a callable for the text of the values. A missing value leaves its cell empty.
+
 ### Dates and annotations
 
 For dated data, configure the x axis with `type: :time`. `plot.annotate(x, y, "text")` places text at a data point; `hline` and `vline` can also carry labels.
 
-The [gallery](examples/gallery/README.md) contains 22 runnable examples. Regenerate its SVG previews with:
+The [gallery](examples/gallery/README.md) contains 23 runnable examples. Regenerate its SVG previews with:
 
 ```sh
 ruby examples/gallery.rb
@@ -124,7 +152,7 @@ ruby examples/gallery.rb
 
 - `to_svg` returns a standalone SVG string; `save` writes `.svg` or `.png` files. `to_png` returns PNG bytes and `to_image` returns a `Tessel::Image`.
 - Paired x/y arrays must have the same length. Non-finite y values break line segments by default; use `gaps: :connect` to bridge them.
-- `hline` extends the y axis when its value is outside the data. Bar and box categories always use a band scale.
+- `hline` extends the y axis when its value is outside the data. Bar, box, and heatmap categories always use a band scale, and a heatmap cannot share its chart with other marks.
 - Error bars cannot be combined with stacked bars, and error values must not be negative.
 - Explicit axis limits must be ordered. Log scales omit non-positive values. Time axes reject mixed time zones while preserving local daylight-saving transitions.
 - Invalid scales, colors, dimensions, and file extensions raise `ArgumentError`.
