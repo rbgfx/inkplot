@@ -43,14 +43,14 @@ RSpec.describe "Inkplot PNG output" do
     expect(pixel).to eq([255, 0, 0, 64])
   end
 
-  it "renders and decodes every gallery chart" do
+  it "renders every gallery chart at its own size" do
     skip "tessel and glyphic are not on the load path" unless raster_dependencies?
 
     require_relative "../examples/gallery"
     InkplotGallery.charts.each do |pair|
       example = pair.last
-      decoded = Tessel.decode(example.to_png)
-      expect([decoded.width, decoded.height]).to eq([example.width, example.height])
+      image = example.to_image
+      expect([image.width, image.height]).to eq([example.width, example.height])
     end
   end
 

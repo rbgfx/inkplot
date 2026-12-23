@@ -203,27 +203,42 @@ module Inkplot
         width = image.width / factor
         height = image.height / factor
         source = image.bytes
+        block_size = image.width * factor * 4
+        offsets = Array.new(factor * factor) { |index| ((index / factor) * image.width) + (index % factor) }
+        previous_block = nil
+        row = nil
         output = String.new(capacity: width * height * 4, encoding: Encoding::BINARY)
         height.times do |y|
-          width.times do |x|
-            channels = [0, 0, 0]
-            alpha = 0
-            factor.times do |dy|
-              factor.times do |dx|
-                offset = ((((y * factor) + dy) * image.width) + ((x * factor) + dx)) * 4
-                sample_alpha = source.getbyte(offset + 3)
-                alpha += sample_alpha
-                3.times { |channel| channels[channel] += source.getbyte(offset + channel) * sample_alpha }
+          block = source.byteslice(y * block_size, block_size)
+          unless block == previous_block
+            pixels = block.unpack("N*")
+            row = Array.new(width) do |x|
+              left = x * factor
+              first = pixels[left]
+              if offsets.all? { |offset| pixels[left + offset] == first }
+                first.nobits?(0xff) ? 0 : first
+              else
+                average(offsets.map { |offset| pixels[left + offset] })
               end
-            end
-            channels.map! { |value| alpha.zero? ? 0 : (value.to_f / alpha).round }
-            channels << (alpha.to_f / (factor * factor)).round
-            output << channels.pack("C4")
+            end.pack("N*")
+            previous_block = block
           end
+          output << row
         end
         Tessel::Image.from_rgba(width, height, output)
       end
       private_class_method :downsample
+
+      def average(pixels)
+        alpha = pixels.sum { |pixel| pixel & 0xff }
+        return 0 if alpha.zero?
+
+        [24, 16, 8].reduce((alpha.to_f / pixels.length).round) do |result, shift|
+          total = pixels.sum { |pixel| ((pixel >> shift) & 0xff) * (pixel & 0xff) }
+          result | ((total.to_f / alpha).round << shift)
+        end
+      end
+      private_class_method :average
     end
 
     module Raster
