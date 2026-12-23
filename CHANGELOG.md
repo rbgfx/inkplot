@@ -2,11 +2,15 @@
 
 ## [Unreleased]
 
+Most charts look different from 0.3.2 because of the layout fixes below. Update image and SVG snapshots of your charts after you upgrade.
+
 - Render PNG charts several times faster, also lines that jump up and down over thousands of points.
 - Draw a dot for a line, step, or area point that has no neighbor. It was invisible.
 - Label the ends of numeric axes, which were drawn without a value.
 - Label every category that fits when names are long. Labels are rotated instead of skipped, wide y-axis labels are no longer cut off, and names and titles that still do not fit end in an ellipsis.
 - Place right-hand legends in the margin reserved for them instead of on top of the data.
+- Add the legend position `:bottom`, which was drawn at the top right.
+- Load without the `cgi` warning of Ruby 4.0 in verbose mode.
 - Draw horizontal bars, which were written with a negative height, and separate grouped ones.
 - Keep numeric axes numeric when a series contains `nil` or `NaN`. They were drawn as unordered categories, and bar charts raised an error.
 - Draw bars and histograms on logarithmic value axes, and accept `Date` and `Time` bar categories.

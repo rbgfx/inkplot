@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "csv"
+require "open3"
+require "rbconfig"
 require "rexml/document"
 require "tempfile"
 
@@ -505,7 +507,7 @@ RSpec.describe Inkplot do
   end
 
   it "keeps a right-hand legend beside the plot area" do
-    %i[top_right bottom_right].each do |position|
+    %i[top_right bottom_right right left].each do |position|
       chart = Inkplot.plot do |plot|
         2.times { |index| plot.line([1, 2, 3], [index, 4, 5], label: "Region number #{index}") }
         plot.legend(position:)
@@ -517,6 +519,28 @@ RSpec.describe Inkplot do
       expect(swatches.map { |swatch| swatch[:points][0][0] }.min).to be > scene.clip[2]
       expect(labels.map { |label| label[:x] + Inkplot::TextMetrics.width(label[:text], 11) }.max).to be < 640
     end
+  end
+
+  it "centers a legend at the top or bottom of the plot area" do
+    %i[top bottom].each do |position|
+      chart = Inkplot.plot(width: 300, height: 160) do |plot|
+        2.times { |index| plot.line([1, 2, 3], [index, 4, 5], label: "Region #{index}") }
+        plot.legend(position:)
+      end
+      scene = Inkplot::SceneBuilder.call(chart, width: 300, height: 160)
+      left, top, right, bottom = scene.clip
+      labels = scene.elements.select { |element| element[:text].to_s.start_with?("Region") }
+
+      expect(labels.map { |label| label[:x] }).to all(be_between(left, right - Inkplot::TextMetrics.width("Region 0", 11)))
+      expect(labels.map { |label| label[:y] }).to all(position == :top ? be_between(top, 90) : be_between(90, bottom))
+    end
+  end
+
+  it "loads without warnings" do
+    library = File.expand_path("../lib", __dir__)
+    output, = Open3.capture2e(RbConfig.ruby, "-w", "-I", library, "-e", "require 'inkplot'; print Inkplot.bar({ '<a>' => 1 }).to_svg[/&lt;a&gt;/]")
+    expect(output).to end_with("&lt;a&gt;")
+    expect(output).not_to include(library)
   end
 
   it "draws a point without neighbors as a dot" do

@@ -878,6 +878,10 @@ module Inkplot
   end
 
   module SceneBuilder
+    # Any other position puts the legend beside the plot.
+    LEGENDS_OVER_PLOT = %i[top_left top bottom_left bottom].freeze
+    private_constant :LEGENDS_OVER_PLOT
+
     module_function
 
     def call(chart, width:, height:)
@@ -923,7 +927,7 @@ module Inkplot
       legend_items.uniq!(&:first)
       legend_width = legend_items.map { |label, _| TextMetrics.width(label, 11) }.max.to_f.ceil + 30
       show_legend = legend_items.length > 1 || (legend_items.length == 1 && builder.legend_options[:show_single])
-      right = builder.legend_options[:position].to_s.end_with?("right") && show_legend ? legend_width + 18 : 18
+      right = show_legend && !LEGENDS_OVER_PLOT.include?(builder.legend_options[:position]) ? legend_width + 18 : 18
       heat = HeatScale.new(heatmap, builder.theme) if heatmap
       right = heat.key_width if heat
       # The last tick label is centered on the right edge of the plot.
@@ -1270,6 +1274,7 @@ module Inkplot
       when :bottom_left then [x0 + 8, y1 - (count * 18)]
       when :bottom_right then [x1 + 12, y1 - (count * 18)]
       when :top then [((x0 + x1) / 2.0) - (legend_width / 2), y0 + 16]
+      when :bottom then [((x0 + x1) / 2.0) - (legend_width / 2), y1 - (count * 18)]
       else [x1 + 12, y0 + 18]
       end
     end

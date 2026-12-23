@@ -43,6 +43,8 @@ end
 svg = chart.to_svg
 ```
 
+The legend is beside the plot with `position: :top_right`, the default, or `:bottom_right`. It is drawn over the plot with `:top_left`, `:top`, `:bottom_left`, or `:bottom`. Charts with one labeled series have no legend.
+
 Pass a callable as `format:` to control tick labels. It receives the tick value: a number, a `Time`, or a category.
 
 ```ruby
