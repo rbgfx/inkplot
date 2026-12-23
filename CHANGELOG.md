@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Render PNG charts several times faster.
+- Label every category that fits when names are long. Labels are rotated instead of skipped, wide y-axis labels are no longer cut off, and names and titles that still do not fit end in an ellipsis.
 - Place right-hand legends in the margin reserved for them instead of on top of the data.
 - Draw horizontal bars, which were written with a negative height, and separate grouped ones.
 - Keep numeric axes numeric when a series contains `nil` or `NaN`. They were drawn as unordered categories, and bar charts raised an error.

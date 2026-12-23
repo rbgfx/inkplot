@@ -534,6 +534,15 @@ module Inkplot
       text.to_s.length * size * 0.58
     end
 
+    # Shortens text with an ellipsis so that it fits into the given width.
+    def fit(text, available, size = 12)
+      text = text.to_s
+      return text if width(text, size) <= available
+
+      kept = (0...text.length).to_a.reverse.find { |length| width("#{text[0, length].rstrip}...", size) <= available }
+      "#{text[0, kept || 0].rstrip}..."
+    end
+
     def font_for(size = 12)
       require "glyphic"
       if Inkplot.config.font
@@ -763,7 +772,8 @@ module Inkplot
       y_label = y_options[:format] || y_scale.method(:format)
       x_ticks = ticks(x_scale)
       y_ticks = ticks(y_scale)
-      left = (y_ticks.map { |tick| TextMetrics.width(y_label.call(tick), 11) }.max.to_f.ceil + 14).clamp(42, 120)
+      left = (y_ticks.map { |tick| TextMetrics.width(y_label.call(tick), 11) }.max.to_f.ceil + 14).clamp(42, [120, (width * 0.4).floor].max)
+      y_label_width = left - 14
       bottom = 34
       bottom += 20 if builder.x_label_text
       left += 18 if builder.y_label_text
@@ -774,13 +784,24 @@ module Inkplot
       show_legend = legend_items.length > 1 || (legend_items.length == 1 && builder.legend_options[:show_single])
       right = builder.legend_options[:position].to_s.end_with?("right") && show_legend ? legend_width + 18 : 18
       plot_width = width - right - left
-      tick_gap = plot_width.to_f / [x_ticks.length - 1, 1].max
+      band = x_scale.is_a?(Scales::Band)
+      gaps = [band ? x_ticks.length : x_ticks.length - 1, 1].max
+      tick_gap = [plot_width.to_f / gaps, 1].max
       longest_tick = x_ticks.map { |tick| TextMetrics.width(x_label.call(tick), 10) }.max.to_f
-      tick_stride = [(longest_tick / [tick_gap, 1].max).ceil, 1].max
-      shown_ticks = x_ticks.each_index.select { |index| (index % tick_stride).zero? || index == x_ticks.length - 1 }
-      shown_gap = plot_width.to_f / [shown_ticks.length - 1, 1].max
-      rotate_ticks = height >= 180 && shown_ticks.any? { |index| TextMetrics.width(x_label.call(x_ticks[index]), 10) > shown_gap * 0.75 }
-      bottom += 42 if rotate_ticks
+      rotate_ticks = height >= 180 && longest_tick > tick_gap * 0.95
+      x_label_width = rotate_ticks ? [longest_tick, height * 0.5].min : longest_tick
+      if rotate_ticks
+        reach = (x_label_width * Math.sqrt(0.5)).ceil
+        bottom += reach
+        # Rotated labels lean to the left, so the first one needs room there.
+        inset = band ? 0.5 / gaps : 0
+        left = ((reach + 12 - ((width - right) * inset)) / (1 - inset)).ceil.clamp(left, [left, 130].max)
+        plot_width = width - right - left
+        tick_gap = [plot_width.to_f / gaps, 1].max
+      end
+      # A label at 45 degrees needs only its line height along the axis.
+      tick_stride = ((rotate_ticks ? 14 : longest_tick) / tick_gap).ceil.clamp(1, [x_ticks.length, 1].max)
+      shown_ticks = x_ticks.each_index.select { |index| (index % tick_stride).zero? }
       raise ArgumentError, "chart dimensions are too small for labels or legend" if plot_width <= 0 || height - top - bottom <= 0
 
       x_scale.range = [left, width - right]
@@ -794,7 +815,7 @@ module Inkplot
         next unless y
 
         elements << { type: :line, class: "grid-line", points: [[left, y], [width - right, y]], stroke: colors[:grid], width: 1 }
-        elements << { type: :text, x: left - 8, y: y + 4, text: y_label.call(tick).to_s, fill: colors[:axis], anchor: :end, size: 11 }
+        elements << { type: :text, x: left - 8, y: y + 4, text: TextMetrics.fit(y_label.call(tick), y_label_width, 11), fill: colors[:axis], anchor: :end, size: 11 }
       end
       x_ticks.each_with_index do |tick, index|
         next unless shown_ticks.include?(index)
@@ -802,13 +823,14 @@ module Inkplot
         x = x_scale.map(tick)
         next unless x
 
-        label = x_label.call(tick).to_s
-        elements << { type: :line, class: "grid-line", points: [[x, top], [x, height - bottom]], stroke: colors[:grid], width: 1 } if x_scale.is_a?(Scales::Band)
+        room = rotate_ticks ? [x_label_width, (x - 11) * Math.sqrt(2)].min : x_label_width
+        label = TextMetrics.fit(x_label.call(tick), room, 10)
+        elements << { type: :line, class: "grid-line", points: [[x, top], [x, height - bottom]], stroke: colors[:grid], width: 1 } if band
         elements << { type: :text, x:, y: height - bottom + 18, text: label, fill: colors[:axis], anchor: rotate_ticks ? :end : :middle, size: 10,
                       rotate: rotate_ticks ? -45 : nil }
       end
       elements << { type: :line, class: "axis-line", points: [[left, top], [left, height - bottom], [width - right, height - bottom]], stroke: colors[:axis], width: 1 }
-      elements << { type: :text, x: width / 2.0, y: 22, text: builder.title_text, fill: colors[:foreground], anchor: :middle, size: 15 } if builder.title_text
+      elements << { type: :text, x: width / 2.0, y: 22, text: TextMetrics.fit(builder.title_text, width - 40, 15), fill: colors[:foreground], anchor: :middle, size: 15 } if builder.title_text
       if builder.x_label_text
         elements << { type: :text, x: (left + width - right) / 2.0, y: height - 5, text: builder.x_label_text, fill: colors[:foreground], anchor: :middle,
                       size: 11 }

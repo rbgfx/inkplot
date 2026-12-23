@@ -163,7 +163,27 @@ RSpec.describe Inkplot do
 
     expect(labels).to include("target", "release", "note")
     expect(svg).to include('transform="rotate(-45')
-    expect(labels.count { |label| categories.include?(label) }).to be < categories.length
+    expect(labels & categories).to eq(categories)
+
+    crowded = Inkplot.bar((1..200).to_h { |index| ["item #{index}", index] })
+    expect(tick_labels(crowded, "end", size: 10).length).to be_between(10, 45)
+  end
+
+  it "shortens texts that do not fit into the chart" do
+    long = "Documentation and translation of every published article and all of its supporting material"
+    title = "#{long} for readers in all regions"
+    { false => %w[end 10], true => %w[end 11] }.each do |horizontal, (anchor, size)|
+      chart = Inkplot.bar({ long => 1, "Short" => 2 }, horizontal:, title:)
+      labels = tick_labels(chart, anchor, size:)
+      shortened = labels.find { |label| label.end_with?("...") }
+
+      expect(labels).to include("Short")
+      expect(long).to start_with(shortened.delete_suffix("..."))
+      expect(shortened.length).to be > 20
+      expect(tick_labels(chart, "middle", size: 15).first).to match(/\ADocumentation .+\.\.\.\z/)
+    end
+    wide = Inkplot.bar({ "Customer support response time" => 1 }, horizontal: true)
+    expect(tick_labels(wide, "end")).to eq(["Customer support response time"])
   end
 
   it "groups records by color and sorts categories for grouped bars" do
@@ -346,8 +366,7 @@ RSpec.describe Inkplot do
     expect { Inkplot.plot { |plot| plot.y_axis(format: "%d") } }.to raise_error(ArgumentError, /format/)
   end
 
-  def tick_labels(chart, anchor)
-    size = anchor == "end" ? "11" : "10"
+  def tick_labels(chart, anchor, size: anchor == "end" ? 11 : 10)
     REXML::XPath.match(REXML::Document.new(chart.to_svg), "/svg/text[@text-anchor='#{anchor}'][@font-size='#{size}']").map(&:text)
   end
 
