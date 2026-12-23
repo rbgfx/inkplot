@@ -947,7 +947,7 @@ module Inkplot
         raise ArgumentError, "histogram x axis must use a numeric scale"
       elsif explicit == :time || explicit == "time" || (explicit.nil? && values.any? { |value| value.is_a?(::Time) || value.is_a?(Date) })
         Scales::Time.new(values, options)
-      elsif explicit == :band || (explicit.nil? && !histogram_axis && (bar_band || values.any? { |value| !Data.number(value) }))
+      elsif explicit == :band || (explicit.nil? && !histogram_axis && (bar_band || values.any? { |value| !value.nil? && !value.is_a?(Numeric) && !Data.number(value) }))
         Scales::Band.new(values, options)
       elsif explicit == :log
         warn "Inkplot ignores zero and negative values on a log axis." if values.any? { |value| (number = Data.number(value)) && !number.positive? }

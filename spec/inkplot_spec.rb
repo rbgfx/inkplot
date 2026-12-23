@@ -251,4 +251,21 @@ RSpec.describe Inkplot do
     expect(bars.map(&:last)).to all(be > 10)
     expect(spans.each_cons(2).all? { |first, second| first.last <= second.first }).to be(true)
   end
+
+  it "keeps numeric axes when values are missing" do
+    chart = Inkplot.line([1, 2, Float::NAN, 4, 5], [2, nil, 40, 30, 10])
+
+    expect(tick_labels(chart, "end")).to eq(%w[10 20 30 40])
+    expect(tick_labels(chart, "middle")).to eq(%w[1 2 3 4 5])
+    expect(Inkplot.bar({ "a" => 1, "b" => nil, "c" => 3 }).to_svg.scan("bar-mark").length).to eq(2)
+  end
+
+  def tick_labels(chart, anchor)
+    size = anchor == "end" ? "11" : "10"
+    REXML::XPath.match(REXML::Document.new(chart.to_svg), "/svg/text[@text-anchor='#{anchor}'][@font-size='#{size}']").map(&:text)
+  end
+
+  def mark_sizes(chart, css_class, dimension)
+    REXML::XPath.match(REXML::Document.new(chart.to_svg), "//*[@class='#{css_class}']").map { |mark| mark.attributes[dimension].to_f }
+  end
 end
