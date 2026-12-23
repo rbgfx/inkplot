@@ -247,11 +247,11 @@ RSpec.describe Inkplot do
     svg&.unlink
   end
 
-  it "builds twenty valid SVG gallery examples" do
+  it "builds valid SVG gallery examples" do
     require_relative "../examples/gallery"
 
     charts = InkplotGallery.charts
-    expect(charts.length).to eq(20)
+    expect(charts.length).to eq(22)
     expect(charts.map { |_, chart| REXML::Document.new(chart.to_svg).root.name }.uniq).to eq(["svg"])
     charts.each do |name, chart|
       expect(File.read(File.join(__dir__, "../examples/gallery/#{name}.svg"))).to eq(chart.to_svg)
@@ -349,6 +349,93 @@ RSpec.describe Inkplot do
     expect { Inkplot.bar(%w[Ruby Go], [42]) }.to raise_error(ArgumentError, /same number/)
   end
 
+  it "draws error bars at the ends of each interval and makes room for them" do
+    chart = Inkplot.plot do |plot|
+      plot.y_axis(min: 0, max: 10)
+      plot.bar(%w[A B C], [4, 6, 5], error: [1, [2, 3], nil])
+    end
+    # The plot is 308 pixels high for ten units and ends at 326.
+    expect(error_spans(chart)).to eq([[172.0, 233.6], [48.8, 202.8]])
+
+    expect(tick_labels(Inkplot.line([1, 2, 3], error: 4), "end")).to eq(%w[-5 0 5 10])
+    expect(tick_labels(Inkplot.bar({ "a" => 9 }, error: 3, horizontal: true), "middle")).to include("15")
+    expect(error_spans(Inkplot.scatter([1, 2, nil], error: [0.5, 0.5, 0.5])).length).to eq(2)
+  end
+
+  it "reads errors from records, tables of columns, and arrays" do
+    rows = [{ lib: "a", mean: 3, "sd" => 1 }, { lib: "b", mean: 5, "sd" => 2 }]
+    expected = Inkplot.bar(%w[a b], [3, 5], error: [1, 2]).to_svg
+
+    expect(Inkplot.bar(rows, x: :lib, y: :mean, error: :sd).to_svg).to eq(expected)
+    expect(Inkplot.bar({ lib: %w[a b], mean: [3, 5], sd: [1, 2] }, x: :lib, y: :mean, error: :sd).to_svg).to eq(expected)
+    expect(Inkplot.plot { |plot| plot.bar(rows, error: "sd") }.to_svg).to eq(expected)
+    grouped = Inkplot.line(rows.flat_map { |row| [row.merge(x: 1), row.merge(x: 2)] }, x: :x, y: :mean, color: :lib, error: :sd)
+    expect(grouped.builder.series.map { |item| item.points.map { |point| point.values_at(:low, :high) }.uniq }).to eq([[[2, 4]], [[3, 7]]])
+  end
+
+  it "rejects errors that do not fit the data or the mark" do
+    expect { Inkplot.line([1, 2], error: [1]) }.to raise_error(ArgumentError, /one value for each point/)
+    expect { Inkplot.line([1, 2], error: -1) }.to raise_error(ArgumentError, /negative/)
+    expect { Inkplot.plot { |plot| plot.bar(%w[a], [1], error: 1, stacked: true) } }.to raise_error(ArgumentError, /stacked/)
+    expect { Inkplot.plot { |plot| plot.area([1, 2], error: 1) } }.to raise_error(ArgumentError, /line, scatter, or bar/)
+  end
+
+  it "stops error bars at the edge of the plot" do
+    chart = Inkplot.plot do |plot|
+      plot.x_axis(min: 1, max: 3)
+      plot.y_axis(min: 0, max: 10)
+      plot.scatter([1, 2, 3, 4], [5, 9, 20, 5], error: 3)
+    end
+    paths = error_paths(chart)
+
+    # A stem and two caps, then a stem that leaves the plot with one cap.
+    expect(paths.length).to eq(5)
+    expect(paths.flatten(1).map(&:last).minmax).to eq([18.0, 264.4])
+
+    log = Inkplot.plot do |plot|
+      plot.y_axis(scale: :log, min: 1, max: 100)
+      plot.scatter([1, 2], [10, 10], error: [[20, 0], nil])
+    end
+    expect { expect(error_paths(log).first.map(&:last)).to eq([172.0, 326.0]) }.to output(/log axis/).to_stderr
+  end
+
+  it "summarizes each category as a box with whiskers and outliers" do
+    values = [30, 1, 2, 3, 4, 5, 6, 7, 8]
+    chart = Inkplot.plot do |plot|
+      plot.y_axis(min: 0, max: 40)
+      plot.box({ "a" => values, "b" => [nil, Float::NAN], "c" => [5] })
+    end
+    document = REXML::Document.new(chart.to_svg)
+    value = ->(y) { ((326 - y) * 40 / 308).round(1) }
+    path_values = ->(name) { REXML::XPath.match(document, "//*[@class='#{name}']").map { |path| path.attributes["d"].scan(/[\d.]+ ([\d.]+)/).flatten.map { |y| value.call(y.to_f) }.uniq.sort } }
+    outliers = REXML::XPath.match(document, "//*[@class='box-outlier']").map { |circle| value.call(circle.attributes["cy"].to_f) }
+
+    expect(path_values.call("box-mark")).to eq([[3, 7], [5]])
+    expect(path_values.call("box-median")).to eq([[5], [5]])
+    expect(path_values.call("box-whisker").flatten.minmax).to eq([1, 8])
+    expect(outliers).to eq([30])
+    expect(tick_labels(chart, "middle")).to eq(%w[a b c])
+  end
+
+  it "builds box plots from hashes, arrays, and records, side by side and horizontal" do
+    lists = { "a" => [1, 2, 3], "b" => [2, 4, 9] }
+    records = lists.flat_map { |name, values| values.map { |value| { id: 0, name:, ms: value } } }
+    expected = Inkplot.box(lists).to_svg
+
+    expect(Inkplot.box(lists.keys, lists.values).to_svg).to eq(expected)
+    expect(Inkplot.box(records, x: :name, y: :ms).to_svg).to eq(expected)
+    expect { Inkplot.box([1, 2, 3]) }.to raise_error(ArgumentError, /hash of value lists/)
+    expect { Inkplot.box(%w[a], [[1], [2]]) }.to raise_error(ArgumentError, /same number/)
+
+    grouped = Inkplot.plot { |plot| 2.times { |index| plot.box(lists, label: "run #{index}") } }
+    spans = REXML::XPath.match(REXML::Document.new(grouped.to_svg), "//*[@class='box-mark']").map { |box| box.attributes["d"].scan(/([\d.]+) [\d.]+/).flatten.map(&:to_f).minmax }
+    expect(spans.sort.each_cons(2).all? { |left, right| left.last < right.first }).to be(true)
+
+    sideways = Inkplot.box(lists, horizontal: true)
+    expect(tick_labels(sideways, "end")).to eq(%w[a b])
+    expect(tick_labels(sideways, "middle")).to eq(%w[0 2 4 6 8 10])
+  end
+
   it "draws points on the edge of the plot whole and leaves out those outside" do
     chart = Inkplot.plot do |plot|
       plot.x_axis(min: 0, max: 10)
@@ -410,6 +497,15 @@ RSpec.describe Inkplot do
     expect(tick_labels(chart, "middle")).to eq(["FY Q1", "FY Q2"])
     expect(tick_labels(chart, "end")).to eq(%w[$10k $15k $20k $25k $30k])
     expect { Inkplot.plot { |plot| plot.y_axis(format: "%d") } }.to raise_error(ArgumentError, /format/)
+  end
+
+  def error_paths(chart)
+    REXML::XPath.match(REXML::Document.new(chart.to_svg), "//*[@class='error-bar']").map { |path| path.attributes["d"].scan(/[\d.]+/).map(&:to_f).each_slice(2).to_a }
+  end
+
+  # The y values of both ends of each error bar, without its caps.
+  def error_spans(chart)
+    error_paths(chart).map { |points| points.map(&:last).minmax }.reject { |low, high| low == high }
   end
 
   def tick_labels(chart, anchor, size: anchor == "end" ? 11 : 10)

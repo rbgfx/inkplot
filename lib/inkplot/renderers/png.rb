@@ -37,7 +37,7 @@ module Inkplot
 
             seen[key] = true
           end
-          draw(image, mark, factor, clip:, fonts:)
+          draw(image, mark, factor, clip: mark[:unclipped] ? nil : clip, fonts:)
         end
         downsample(image)
       end

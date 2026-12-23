@@ -64,6 +64,17 @@ RSpec.describe "Inkplot PNG output" do
     expect(corner.map(&:last).minmax.reduce(:-)).to eq(corner.map(&:first).minmax.reduce(:-))
   end
 
+  it "draws the caps of error bars on the edge of the plot whole" do
+    skip "tessel and glyphic are not on the load path" unless raster_dependencies?
+
+    image = Inkplot.line([5, 5], error: 2, color: "#FF0000").to_image
+    rows = image.bytes.unpack("N*").each_slice(image.width).map { |row| row.each_index.select { |x| row[x] == 0xff0000ff } }
+    left, right = rows.max_by { |row| row.length < image.width / 2 ? row.length : 0 }.partition { |x| x < image.width / 2 }
+
+    expect(left.length).to be_between(7, 9)
+    expect(right.length).to eq(left.length)
+  end
+
   it "renders every gallery chart at its own size" do
     skip "tessel and glyphic are not on the load path" unless raster_dependencies?
 

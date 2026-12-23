@@ -24,18 +24,28 @@ module Inkplot
       Chart.new(builder)
     end
 
-    def line(data, values = nil, x: nil, y: nil, color: nil, title: nil, x_label: nil, y_label: nil, **)
-      quick(:line, data, values, x:, y:, color:, title:, x_label:, y_label:, **)
+    def line(data, values = nil, x: nil, y: nil, error: nil, color: nil, title: nil, x_label: nil, y_label: nil, **)
+      quick(:line, data, values, x:, y:, error:, color:, title:, x_label:, y_label:, **)
     end
 
-    def scatter(data, values = nil, x: nil, y: nil, size: nil, color: nil, title: nil, x_label: nil, y_label: nil, **)
-      quick(:scatter, data, values, x:, y:, size:, color:, title:, x_label:, y_label:, **)
+    def scatter(data, values = nil, x: nil, y: nil, size: nil, error: nil, color: nil, title: nil, x_label: nil, y_label: nil, **)
+      quick(:scatter, data, values, x:, y:, size:, error:, color:, title:, x_label:, y_label:, **)
     end
 
-    def bar(data, values = nil, x: nil, y: nil, title: nil, x_label: nil, y_label: nil, **options)
+    def bar(data, values = nil, x: nil, y: nil, error: nil, title: nil, x_label: nil, y_label: nil, **options)
       chart_options, mark_options = options.partition { |key, _| %i[width height theme].include?(key) }.map(&:to_h)
       builder = Builder.new(**chart_options, title:, x_label:, y_label:)
-      builder.add(:bar, Data.points(data, values, x:, y:), **mark_options)
+      points = Data.points(data, values, x:, y:)
+      points = Data.with_errors(points, data, error) if error
+      builder.add(:bar, points, **mark_options)
+      Chart.new(builder)
+    end
+
+    def box(data, values = nil, x: nil, y: nil, title: nil, x_label: nil, y_label: nil, **options)
+      chart_options, mark_options = options.partition { |key, _| %i[width height theme].include?(key) }.map(&:to_h)
+      builder = Builder.new(**chart_options, title:, x_label:, y_label:)
+      data = Data.rows(data, x:, y:).group_by { |row| row[:x] }.transform_values { |rows| rows.map { |row| row[:y] } } if values.nil? && Data.records?(data)
+      builder.box(data, values, **mark_options)
       Chart.new(builder)
     end
 
@@ -59,15 +69,19 @@ module Inkplot
 
     private
 
-    def quick(type, data, values = nil, x:, y:, size: nil, color: nil, title: nil, x_label: nil, y_label: nil, **options)
+    def quick(type, data, values = nil, x:, y:, size: nil, error: nil, color: nil, title: nil, x_label: nil, y_label: nil, **options)
       chart_options, mark_options = options.partition { |key, _| %i[width height theme].include?(key) }.map(&:to_h)
       builder = Builder.new(**chart_options, title:, x_label:, y_label:)
       if color && Data.records?(data)
-        Data.rows(data, x:, y:, size:, group: color).group_by { |point| point[:group] }.each do |group, points|
+        rows = Data.rows(data, x:, y:, size:, group: color)
+        rows = Data.with_errors(rows, data, error) if error
+        rows.group_by { |point| point[:group] }.each do |group, points|
           builder.add(type, points, label: group.to_s, **mark_options)
         end
       else
-        builder.add(type, Data.points(data, values, x:, y:, size:), color:, **mark_options)
+        points = Data.points(data, values, x:, y:, size:)
+        points = Data.with_errors(points, data, error) if error
+        builder.add(type, points, color:, **mark_options)
       end
       Chart.new(builder)
     end

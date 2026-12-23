@@ -17,6 +17,8 @@
 - Draw scatter points on the edge of the plot whole instead of cutting them in half.
 - Accept two arrays, or records with `x:` and `y:`, in `Inkplot.bar`.
 - Add `format:` to `x_axis` and `y_axis` for custom tick labels.
+- Add `error:` to `line`, `scatter`, and `bar` for error bars.
+- Add box plots with `Inkplot.box` and `plot.box`.
 
 ## [0.3.2] - 2026-09-26
 

@@ -36,6 +36,24 @@ module Inkplot
       Array(data).each_with_index.map { |value, index| { x: index, y: number(value) } }
     end
 
+    # Adds the ends of the error bar to each point.
+    def with_errors(points, data, errors)
+      errors = column(data, errors) if errors.is_a?(Symbol) || errors.is_a?(String)
+      errors = Array.new(points.length, errors) if errors.is_a?(Numeric)
+      raise ArgumentError, "error must be a number, a record key, or an array with one value for each point" unless errors.is_a?(Array) && errors.length == points.length
+
+      points.zip(errors).map do |point, error|
+        minus, plus = (error.is_a?(Array) ? error : [error, error]).map { |value| number(value) }
+        raise ArgumentError, "error values must not be negative" if [minus, plus].compact.any?(&:negative?)
+
+        point[:y] && (minus || plus) ? point.merge(low: point[:y] - (minus || 0), high: point[:y] + (plus || 0)) : point
+      end
+    end
+
+    def column(data, key)
+      data.is_a?(Hash) ? value(data, key) : data.map { |row| value(row.to_h, key) }
+    end
+
     def records?(data)
       first = data.first if data.is_a?(Array)
       first&.then { |row| row.is_a?(Hash) || (row.respond_to?(:to_h) && !row.is_a?(Array)) } || (data.respond_to?(:headers) && data.respond_to?(:each))
@@ -135,7 +153,28 @@ module Inkplot
       low = position.floor
       sorted[low] + ((sorted[position.ceil] - sorted[low]) * (position - low))
     end
-    private_class_method :quantile
+  end
+
+  module BoxPlot
+    module_function
+
+    # The box spans the middle half of the values. Whiskers end at the last value within
+    # 1.5 times the height of the box, and values beyond them are outliers.
+    def points(data, values = nil)
+      raise ArgumentError, "box needs a hash of value lists, or categories and value lists" unless values || data.is_a?(Hash)
+      raise ArgumentError, "categories and value lists must have the same number of entries" if values && Array(data).length != values.length
+
+      (values ? Array(data).zip(values) : data).map do |category, list|
+        list = Array(list).filter_map { |value| Data.number(value) }
+        next { x: category, y: nil } if list.empty?
+
+        q1, median, q3 = [0.25, 0.5, 0.75].map { |probability| Histogram.quantile(list, probability) }
+        reach = 1.5 * (q3 - q1)
+        inside, outliers = list.partition { |value| value.between?(q1 - reach, q3 + reach) }
+        # Interpolated quartiles can lie beyond the last value inside.
+        { x: category, y: median, q1:, q3:, low: [inside.min, q1].min, high: [inside.max, q3].max, outliers: outliers.uniq }
+      end
+    end
   end
 
   module Ticks
@@ -626,12 +665,12 @@ module Inkplot
 
     def legend(position: :top_right) = @legend_options = { position: position.to_sym }
 
-    def line(x, y = nil, label: nil, color: nil, dash: false, gaps: :break, cap: :butt, join: :miter, **)
-      add(:line, Data.points(x, y), label:, color:, dash:, gaps:, cap:, join:, **)
+    def line(x, y = nil, label: nil, color: nil, dash: false, gaps: :break, cap: :butt, join: :miter, error: nil, **)
+      add(:line, points(x, y, error:), label:, color:, dash:, gaps:, cap:, join:, **)
     end
 
-    def scatter(x, y = nil, label: nil, color: nil, size: nil, **)
-      add(:scatter, Data.points(x, y, size:), label:, color:, **)
+    def scatter(x, y = nil, label: nil, color: nil, size: nil, error: nil, **)
+      add(:scatter, points(x, y, size:, error:), label:, color:, **)
     end
 
     def area(x, y = nil, label: nil, color: nil, **)
@@ -642,9 +681,12 @@ module Inkplot
       add(:step, Data.points(x, y), label:, color:, **)
     end
 
-    def bar(categories, values = nil, label: nil, color: nil, horizontal: false, stacked: false, **)
-      points = Data.points(categories, values)
-      add(:bar, points, label:, color:, horizontal:, stacked:, **)
+    def bar(categories, values = nil, label: nil, color: nil, horizontal: false, stacked: false, error: nil, **)
+      add(:bar, points(categories, values, error:), label:, color:, horizontal:, stacked:, **)
+    end
+
+    def box(categories, values = nil, label: nil, color: nil, horizontal: false)
+      add(:box, BoxPlot.points(categories, values), label:, color:, horizontal:)
     end
 
     def histogram(values, bins: :auto, label: nil, color: nil)
@@ -671,7 +713,9 @@ module Inkplot
 
     def add(type, points, label: nil, color: nil, **options)
       type = type.to_sym
-      raise ArgumentError, "unsupported chart mark: #{type}" unless %i[line scatter bar area step histogram].include?(type)
+      raise ArgumentError, "unsupported chart mark: #{type}" unless %i[line scatter bar box area step histogram].include?(type)
+      raise ArgumentError, "error bars need a line, scatter, or bar mark" if options[:error]
+      raise ArgumentError, "error bars cannot be drawn on stacked bars" if options[:stacked] && points.any? { |point| point[:low] }
       raise ArgumentError, "gaps must be :break or :connect" if options[:gaps] && !%i[break connect].include?(options[:gaps])
 
       if type == :line
@@ -689,6 +733,11 @@ module Inkplot
     end
 
     private
+
+    def points(data, values, error:, **)
+      result = Data.points(data, values, **)
+      error ? Data.with_errors(result, data, error) : result
+    end
 
     def validate_format(format)
       raise ArgumentError, "axis format must respond to call" unless format.nil? || format.respond_to?(:call)
@@ -752,14 +801,14 @@ module Inkplot
       warn "Inkplot cycles its eight-color palette after eight series." if series.length > Theme::PALETTE.length
       colors = Theme.colors(builder.theme)
       x_values = series.flat_map { |item| item.points.flat_map { |point| [point[:x], point[:x0], point[:x1], point[:x2]].compact } }
-      y_values = series.flat_map { |item| item.points.map { |point| point[:y] } }
+      y_values = plotted_values(series)
       if series.any? { |item| item.options[:stacked] }
         totals = stacked_totals(series)
         y_values.concat(totals)
       end
-      horizontal = series.any? { |item| item.type == :bar && item.options[:horizontal] }
+      horizontal = series.any? { |item| banded?(item) && item.options[:horizontal] }
       if horizontal
-        x_values = series.flat_map { |item| item.points.map { |point| point[:y] } }
+        x_values = plotted_values(series)
         y_values = series.flat_map { |item| item.points.map { |point| point[:x] } }
         x_values.concat(stacked_totals(series)) if series.any? { |item| item.options[:stacked] }
       end
@@ -839,7 +888,7 @@ module Inkplot
       end
       elements << { type: :text, x: 14, y: height / 2.0, text: builder.y_label_text, fill: colors[:foreground], anchor: :middle, size: 11, rotate: -90 } if builder.y_label_text
 
-      bars = series.select { |item| item.type == :bar }
+      bars = series.select { |item| banded?(item) }
       bar_index = 0
       positive_stack = Hash.new(0.0)
       negative_stack = Hash.new(0.0)
@@ -859,10 +908,23 @@ module Inkplot
           end
           next
         end
-        if item.type == :bar
+        if banded?(item)
           current_bar_index = bar_index
           bar_index += 1
           total = [bars.length, 1].max
+        end
+        if item.type == :box
+          category_scale, value_scale = item.options[:horizontal] ? [y_scale, x_scale] : [x_scale, y_scale]
+          slot = category_scale.bandwidth * 0.82 / total
+          points.each do |point|
+            next unless point[:y] && point[:x]
+
+            center = category_scale.map(point[:x]) + ((current_bar_index - ((total - 1) / 2.0)) * slot)
+            marks.concat(box_marks(point, center, [slot * 0.7, 72].min, value_scale, item.options[:horizontal], color:, series_index: index, background: colors[:background]))
+          end
+          next
+        end
+        if item.type == :bar
           points.each do |point|
             next unless point[:y] && point[:x]
 
@@ -886,6 +948,7 @@ module Inkplot
               offset = item.options[:stacked] ? 0 : (current_bar_index - ((total - 1) / 2.0)) * band
               marks << { type: :rect, class: "bar-mark", series_index: index, x: [value, zero].min, y: category_y - (band / 2) + offset, width: (value - zero).abs, height: band,
                          fill: color }
+              marks.concat(error_bar(point, category_y + offset, (band / 4).clamp(2, 6), x_scale, true, color: colors[:foreground], series_index: index))
             else
               band = x_scale.bandwidth * (item.options[:stacked] ? 0.78 : 0.82 / total)
               x = x_scale.map(point[:x])
@@ -900,6 +963,7 @@ module Inkplot
               offset = item.options[:stacked] ? 0 : (current_bar_index - ((total - 1) / 2.0)) * band
               marks << { type: :rect, class: "bar-mark", series_index: index, x: x - (band / 2) + offset, y: [y0, y1].min, width: [band - 1, 1].max, height: (y0 - y1).abs,
                          fill: color }
+              marks.concat(error_bar(point, x + offset - 0.5, (band / 4).clamp(2, 6), y_scale, false, color: colors[:foreground], series_index: index))
             end
           end
           next
@@ -908,6 +972,9 @@ module Inkplot
           px = x_scale.map(point[:x])
           py = y_scale.map(point[:y])
           px && py && [px, py, point]
+        end
+        drawable.each do |px, _py, point|
+          marks.concat(error_bar(point, px, 4, y_scale, false, color:, series_index: index)) if point && point[:low] && px.round(3).between?(clip[0], clip[2])
         end
         case item.type
         when :line, :step
@@ -981,6 +1048,51 @@ module Inkplot
       Scene.new(width:, height:, background: colors[:background], clip:, marks:, elements:)
     end
 
+    def banded?(item) = %i[bar box].include?(item.type)
+
+    def plotted_values(series)
+      points = series.flat_map(&:points)
+      points.map { |point| point[:y] } + points.select { |point| point[:low] }.flat_map { |point| [point[:low], point[:high], *point[:outliers]] }
+    end
+
+    def error_bar(point, position, cap, scale, horizontal, **)
+      ends = point.values_at(:low, :high)
+      ends.first ? whisker(position, ends, ends, cap, scale, horizontal, class: "error-bar", **) : []
+    end
+
+    # A line between two values with a cap at each tip. A cap outside the plot is left out, and the line stops at the edge.
+    def whisker(position, values, tips, cap, scale, horizontal, color:, **attributes)
+      place = ->(value) { scale.map(value) || scale.range.first }
+      start, finish = values.map(&place).minmax
+      first, last = scale.range.minmax
+      return [] if start > last || finish < first
+
+      caps = tips.map(&place).select { |value| value.round(3).between?(first, last) }
+      segments = [[[position, start.clamp(first, last)], [position, finish.clamp(first, last)]]] + caps.map { |value| [[position - cap, value], [position + cap, value]] }
+      segments.map { |points| { type: :line, points: horizontal ? points.map(&:reverse) : points, stroke: color, width: 1.5, unclipped: true, **attributes } }
+    end
+
+    def box_marks(point, center, width, scale, horizontal, color:, series_index:, background:)
+      place = ->(position, value) { horizontal ? [value, position] : [position, value] }
+      left = center - (width / 2)
+      right = center + (width / 2)
+      q1, median, q3 = point.values_at(:q1, :y, :q3).map { |value| scale.map(value) || scale.range.first }
+      whiskers = [%i[q1 low], %i[q3 high]].flat_map do |side, tip|
+        whisker(center, point.values_at(side, tip), [point[tip]], width / 4, scale, horizontal, color:, class: "box-whisker", series_index:)
+      end
+      # The outline starts in the middle of a side, so its ends meet without a notch.
+      outline = [[center, q1], [right, q1], [right, q3], [left, q3], [left, q1], [center, q1]].map { |position, value| place.call(position, value) }
+      outliers = point[:outliers].filter_map { |value| scale.map(value) }.map do |value|
+        cx, cy = place.call(center, value)
+        { type: :circle, class: "box-outlier", series_index:, cx:, cy:, r: 3, fill: color, stroke: background, stroke_width: 1 }
+      end
+      [*whiskers,
+       { type: :polygon, class: "box-mark", series_index:, points: outline, fill: color, opacity: 0.28 },
+       { type: :line, class: "box-outline", series_index:, points: outline, stroke: color, width: 1.5 },
+       { type: :line, class: "box-median", series_index:, points: [place.call(left, median), place.call(right, median)], stroke: color, width: 3 },
+       *outliers]
+    end
+
     # A line needs two points, so a point between gaps is drawn as a dot.
     def lone_point((x, y, _point), series_index, color, line_width)
       { type: :circle, class: "lone-point", series_index:, cx: x, cy: y, r: line_width + 1, fill: color, stroke: color }
@@ -988,12 +1100,12 @@ module Inkplot
 
     def build_scale(values, options, axis, series)
       explicit = options[:scale] || options[:type]
-      horizontal_bar = series.any? { |item| item.type == :bar && item.options[:horizontal] }
-      bar_band = series.any? { |item| item.type == :bar && ((item.options[:horizontal] && axis == :y) || (!item.options[:horizontal] && axis == :x)) }
+      horizontal_bar = series.any? { |item| banded?(item) && item.options[:horizontal] }
+      bar_band = series.any? { |item| banded?(item) && ((item.options[:horizontal] && axis == :y) || (!item.options[:horizontal] && axis == :x)) }
       histogram_axis = axis == :x && series.any? { |item| item.type == :histogram }
       value_axis = axis == (horizontal_bar ? :x : :y)
       if bar_band && explicit && explicit != :band
-        raise ArgumentError, "bar categories must use a band scale"
+        raise ArgumentError, "bar and box categories must use a band scale"
       elsif histogram_axis && explicit == :band
         raise ArgumentError, "histogram x axis must use a numeric scale"
       elsif explicit == :time || explicit == "time" || (explicit.nil? && !bar_band && values.any? { |value| value.is_a?(::Time) || value.is_a?(Date) })
@@ -1009,7 +1121,7 @@ module Inkplot
 
         include_zero = series.any? do |item|
           (axis == :y && %i[bar area histogram].include?(item.type) && !item.options[:horizontal]) ||
-            (horizontal_bar && axis == :x && item.options[:horizontal])
+            (axis == :x && item.type == :bar && item.options[:horizontal])
         end
         Scales::Linear.new(values, options, include_zero: include_zero)
       end

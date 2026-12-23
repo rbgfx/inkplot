@@ -19,11 +19,11 @@ module Inkplot
                   %(<defs><clipPath id="plot-clip"><rect x="#{n(x)}" y="#{n(y)}" width="#{n(right - x)}" height="#{n(bottom - y)}"/></clipPath></defs>)]
         output.concat(scene.elements.map { |element| element_svg(element) }.compact)
         output << %(<g class="series-marks">)
-        # Circles are drawn whole at the edge of the plot. Other marks are clipped.
-        scene.marks.chunk_while { |a, b| a[:series_index] == b[:series_index] && (a[:type] == :circle) == (b[:type] == :circle) }.each do |marks|
+        # Circles and error bars are drawn whole at the edge of the plot. Other marks are clipped.
+        scene.marks.chunk_while { |a, b| a[:series_index] == b[:series_index] && whole?(a) == whole?(b) }.each do |marks|
           series = marks.first[:series_index]
           names = %( class="series series-#{series}" data-series="#{series}") if series
-          clip = %( clip-path="url(#plot-clip)") unless marks.first[:type] == :circle
+          clip = %( clip-path="url(#plot-clip)") unless whole?(marks.first)
           output << "<g#{names}#{clip}>"
           output.concat(marks.filter_map { |mark| element_svg(mark) })
           output << "</g>"
@@ -32,6 +32,8 @@ module Inkplot
         output << "</svg>"
         output.join
       end
+
+      def whole?(mark) = mark[:type] == :circle || mark[:unclipped] == true
 
       def element_svg(element)
         case element[:type]

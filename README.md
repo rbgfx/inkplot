@@ -8,7 +8,7 @@
   <a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-MIT-750014.svg" alt="MIT license"></a>
 </p>
 
-Inkplot draws line, scatter, bar, area, histogram, and step charts without runtime dependencies. SVG output uses only Ruby's standard library; optional PNG output needs `tessel` and `glyphic`.
+Inkplot draws line, scatter, bar, area, histogram, step, and box plot charts without runtime dependencies. SVG output uses only Ruby's standard library; optional PNG output needs `tessel` and `glyphic`.
 
 ## Install
 
@@ -84,9 +84,37 @@ Inkplot.bar(%w[Ruby Go Rust], [42, 28, 34])
 Inkplot.bar([{ lang: "Ruby", stars: 42 }, { lang: "Go", stars: 28 }], x: :lang, y: :stars)
 ```
 
+### Error bars
+
+`line`, `scatter`, and `bar` take `error:`, the distance from each value to the ends of its error bar. Pass one number for all points, or an array with a number, a `[below, above]` pair, or `nil` for each point. With records, name a column:
+
+```ruby
+runs = [
+  { parser: "json", mbs: 410, sd: 14 },
+  { parser: "oj", mbs: 905, sd: 60 }
+]
+Inkplot.bar(runs, x: :parser, y: :mbs, error: :sd, y_label: "MB/s").save("throughput.svg")
+```
+
+### Box plots
+
+`box` summarizes a list of values for each category. The box holds the middle half of the values with a line at the median. The whiskers end at the last value within 1.5 box heights, and values beyond them are drawn as dots:
+
+```ruby
+latency = {
+  "GET /login" => [21, 24, 25, 28, 30, 31, 36, 64],
+  "GET /search" => [48, 70, 95, 101, 118, 140, 171, 290]
+}
+Inkplot.box(latency, y_label: "ms").save("latency.svg")
+```
+
+Use `horizontal: true` for long category names, and call `plot.box` more than once with a `label:` to compare groups. `Inkplot.box` also accepts records with `x:` for the category and `y:` for the value.
+
+### Dates and annotations
+
 For dated data, configure the x axis with `type: :time`. `plot.annotate(x, y, "text")` places text at a data point; `hline` and `vline` can also carry labels.
 
-The [gallery](examples/gallery/README.md) contains 20 runnable examples. Regenerate its SVG previews with:
+The [gallery](examples/gallery/README.md) contains 22 runnable examples. Regenerate its SVG previews with:
 
 ```sh
 ruby examples/gallery.rb
@@ -96,7 +124,8 @@ ruby examples/gallery.rb
 
 - `to_svg` returns a standalone SVG string; `save` writes `.svg` or `.png` files. `to_png` returns PNG bytes and `to_image` returns a `Tessel::Image`.
 - Paired x/y arrays must have the same length. Non-finite y values break line segments by default; use `gaps: :connect` to bridge them.
-- `hline` extends the y axis when its value is outside the data. Bar categories always use a band scale.
+- `hline` extends the y axis when its value is outside the data. Bar and box categories always use a band scale.
+- Error bars cannot be combined with stacked bars, and error values must not be negative.
 - Explicit axis limits must be ordered. Log scales omit non-positive values. Time axes reject mixed time zones while preserving local daylight-saving transitions.
 - Invalid scales, colors, dimensions, and file extensions raise `ArgumentError`.
 - Charts provide `_repr_svg_` for notebook frontends and `to_inlay` for [Inlay](https://github.com/rbgfx/inlay); neither is a runtime dependency.
