@@ -237,4 +237,18 @@ RSpec.describe Inkplot do
       expect(File.read(File.join(__dir__, "../examples/gallery/#{name}.svg"))).to eq(chart.to_svg)
     end
   end
+
+  it "draws horizontal bars inside their category bands" do
+    chart = Inkplot.plot do |plot|
+      plot.bar(%w[A B], [1, 2], horizontal: true)
+      plot.bar(%w[A B], [2, 1], horizontal: true)
+    end
+    bars = REXML::XPath.match(REXML::Document.new(chart.to_svg), "//*[@class='bar-mark']").map do |bar|
+      %w[y height].map { |name| bar.attributes[name].to_f }
+    end
+    spans = bars.map { |y, height| [y, y + height] }.sort
+
+    expect(bars.map(&:last)).to all(be > 10)
+    expect(spans.each_cons(2).all? { |first, second| first.last <= second.first }).to be(true)
+  end
 end

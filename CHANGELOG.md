@@ -7,6 +7,7 @@
 - Keep histogram scales finite at extreme numeric values and distinguish very small chart values on axes.
 - Report when chart dimensions cannot fit labels or a legend.
 - Render PNG charts several times faster.
+- Draw horizontal bars, which were written with a negative height, and separate grouped ones.
 
 ## [0.3.1] - 2026-09-25
 

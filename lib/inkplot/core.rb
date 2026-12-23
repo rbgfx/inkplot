@@ -389,7 +389,7 @@ module Inkplot
         @range[0] + ((index + 0.5) * (@range[1] - @range[0]) / @domain.length)
       end
 
-      def bandwidth = (@range[1] - @range[0]) / [@domain.length, 1].max
+      def bandwidth = (@range[1] - @range[0]).abs / [@domain.length, 1].max
       def format(value) = value.to_s
     end
 
@@ -831,7 +831,7 @@ module Inkplot
             next unless point[:y] && point[:x]
 
             if item.options[:horizontal]
-              band = y_scale.bandwidth * 0.72
+              band = y_scale.bandwidth * (item.options[:stacked] ? 0.72 : 0.72 / total)
               value = point[:y]
               base = if item.options[:stacked]
                        (value.negative? ? negative_stack : positive_stack)[point[:x]]
