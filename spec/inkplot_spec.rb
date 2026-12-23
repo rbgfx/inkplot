@@ -319,6 +319,21 @@ RSpec.describe Inkplot do
     expect(tick_labels(chart, "end")).to eq(%w[20 40])
   end
 
+  it "keeps a right-hand legend beside the plot area" do
+    %i[top_right bottom_right].each do |position|
+      chart = Inkplot.plot do |plot|
+        2.times { |index| plot.line([1, 2, 3], [index, 4, 5], label: "Region number #{index}") }
+        plot.legend(position:)
+      end
+      scene = Inkplot::SceneBuilder.call(chart, width: 640, height: 360)
+      swatches = scene.elements.select { |element| element[:type] == :line && element[:width] == 2 }
+      labels = scene.elements.select { |element| element[:text].to_s.start_with?("Region") }
+
+      expect(swatches.map { |swatch| swatch[:points][0][0] }.min).to be > scene.clip[2]
+      expect(labels.map { |label| label[:x] + Inkplot::TextMetrics.width(label[:text], 11) }.max).to be < 640
+    end
+  end
+
   it "formats axis ticks with a callable" do
     chart = Inkplot.plot do |plot|
       plot.x_axis(format: ->(quarter) { "FY #{quarter}" })

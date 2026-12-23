@@ -770,8 +770,9 @@ module Inkplot
       top = builder.title_text ? 40 : 18
       legend_items = series.each_with_index.filter_map { |item, index| [item.label, item.color || Theme.series_color(index, builder.theme)] if item.label }
       legend_items.uniq!(&:first)
-      legend_width = [legend_items.map { |label, _| TextMetrics.width(label, 11) }.max.to_f.ceil + 30, 120].max
-      right = builder.legend_options[:position].to_s.end_with?("right") && legend_items.length > 1 ? legend_width + 18 : 18
+      legend_width = legend_items.map { |label, _| TextMetrics.width(label, 11) }.max.to_f.ceil + 30
+      show_legend = legend_items.length > 1 || (legend_items.length == 1 && builder.legend_options[:show_single])
+      right = builder.legend_options[:position].to_s.end_with?("right") && show_legend ? legend_width + 18 : 18
       plot_width = width - right - left
       tick_gap = plot_width.to_f / [x_ticks.length - 1, 1].max
       longest_tick = x_ticks.map { |tick| TextMetrics.width(x_label.call(tick), 10) }.max.to_f
@@ -940,7 +941,7 @@ module Inkplot
         end
       end
 
-      if legend_items.length > 1 || (legend_items.length == 1 && builder.legend_options[:show_single])
+      if show_legend
         x, y = legend_position(builder.legend_options[:position], clip, legend_items.length, legend_width)
         legend_items.each_with_index do |(label, color), index|
           current_y = y + (index * 18)
@@ -1019,9 +1020,9 @@ module Inkplot
       case position.to_sym
       when :top_left then [x0 + 8, y0 + 18]
       when :bottom_left then [x0 + 8, y1 - (count * 18)]
-      when :bottom_right then [x1 - legend_width + 8, y1 - (count * 18)]
+      when :bottom_right then [x1 + 12, y1 - (count * 18)]
       when :top then [((x0 + x1) / 2.0) - (legend_width / 2), y0 + 16]
-      else [x1 - legend_width + 8, y0 + 18]
+      else [x1 + 12, y0 + 18]
       end
     end
   end
