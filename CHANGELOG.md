@@ -12,6 +12,8 @@
 - Draw bars and histograms on logarithmic value axes, and accept `Date` and `Time` bar categories.
 - Draw scatter points of different sizes at the same position in PNG output.
 - Keep SVG output well-formed when text contains control characters, and label very large ticks in scientific notation.
+- Apply `color:` in `Inkplot.line` and `Inkplot.scatter` when the data is not a list of records.
+- Extend the y axis so that `hline` values outside the data stay visible.
 
 ## [0.3.1] - 2026-09-25
 

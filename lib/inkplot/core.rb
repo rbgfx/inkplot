@@ -746,6 +746,7 @@ module Inkplot
         y_values = series.flat_map { |item| item.points.map { |point| point[:x] } }
         x_values.concat(stacked_totals(series)) if series.any? { |item| item.options[:stacked] }
       end
+      y_values += builder.notes.filter_map { |note| note[:value] if note[:type] == :hline } unless horizontal
       x_options = builder.x_options
       y_options = builder.y_options
       x_scale = build_scale(x_values, x_options, :x, series)

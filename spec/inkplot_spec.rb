@@ -305,6 +305,20 @@ RSpec.describe Inkplot do
     expect(tick_labels(Inkplot.line([1e300, 3e300]), "end")).to eq(%w[1e+300 1.5e+300 2e+300 2.5e+300 3e+300])
   end
 
+  it "applies a series color given with vector data" do
+    expect(Inkplot.line([1, 2], color: "#123456").to_svg).to include('stroke="#123456"')
+    expect(Inkplot.scatter([1, 2], [3, 4], color: "#123456").to_svg).to include('fill="#123456"')
+  end
+
+  it "extends the y axis to horizontal rules" do
+    chart = Inkplot.plot do |plot|
+      plot.line([1, 2, 3])
+      plot.hline(50, label: "limit")
+    end
+
+    expect(tick_labels(chart, "end")).to eq(%w[20 40])
+  end
+
   def tick_labels(chart, anchor)
     size = anchor == "end" ? "11" : "10"
     REXML::XPath.match(REXML::Document.new(chart.to_svg), "/svg/text[@text-anchor='#{anchor}'][@font-size='#{size}']").map(&:text)

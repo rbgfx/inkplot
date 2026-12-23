@@ -71,7 +71,7 @@ module Inkplot
           builder.add(type, points, label: group.to_s, **mark_options)
         end
       else
-        builder.add(type, Data.points(data, values, x:, y:, size:), **mark_options)
+        builder.add(type, Data.points(data, values, x:, y:, size:), color:, **mark_options)
       end
       Chart.new(builder)
     end
