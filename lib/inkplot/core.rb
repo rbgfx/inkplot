@@ -814,7 +814,7 @@ module Inkplot
           points.each do |point|
             x0 = x_scale.map(point[:x0])
             x1 = x_scale.map(point[:x1])
-            y0 = y_scale.map(0)
+            y0 = baseline(y_scale, 0)
             y1 = y_scale.map(point[:y])
             next unless x0 && x1 && y0 && y1
 
@@ -843,7 +843,7 @@ module Inkplot
                 (value.negative? ? negative_stack : positive_stack)[point[:x]] = finish
               end
               value = x_scale.map(finish)
-              zero = x_scale.map(base)
+              zero = baseline(x_scale, base)
               next unless value && zero
 
               category_y = y_scale.map(point[:x])
@@ -857,8 +857,10 @@ module Inkplot
               stack = value.negative? ? negative_stack : positive_stack
               base = item.options[:stacked] ? stack[point[:x]] : 0
               stack[point[:x]] = base + value if item.options[:stacked]
-              y0 = y_scale.map(base)
+              y0 = baseline(y_scale, base)
               y1 = y_scale.map(base + value)
+              next unless y1
+
               offset = item.options[:stacked] ? 0 : (current_bar_index - ((total - 1) / 2.0)) * band
               marks << { type: :rect, class: "bar-mark", series_index: index, x: x - (band / 2) + offset, y: [y0, y1].min, width: [band - 1, 1].max, height: (y0 - y1).abs,
                          fill: color }
@@ -889,7 +891,7 @@ module Inkplot
           drawable_segments(drawable, false).each do |segment|
             next if segment.empty?
 
-            zero = y_scale.map(y_scale.is_a?(Scales::Log) ? y_scale.domain.first : 0)
+            zero = baseline(y_scale, 0)
             polygon = [[segment.first[0], zero]] + segment.map { |px, py, _| [px, py] } + [[segment.last[0], zero]]
             marks << { type: :polygon, class: "mark-area", series_index: index, points: polygon, fill: color, opacity: 0.28 }
             marks << { type: :line, class: "series-area-line", series_index: index, points: segment.map { |px, py, _| [px, py] }, stroke: color, width: 2 }
@@ -943,14 +945,18 @@ module Inkplot
       horizontal_bar = series.any? { |item| item.type == :bar && item.options[:horizontal] }
       bar_band = series.any? { |item| item.type == :bar && ((item.options[:horizontal] && axis == :y) || (!item.options[:horizontal] && axis == :x)) }
       histogram_axis = axis == :x && series.any? { |item| item.type == :histogram }
-      if histogram_axis && explicit == :band
+      value_axis = axis == (horizontal_bar ? :x : :y)
+      if bar_band && explicit && explicit != :band
+        raise ArgumentError, "bar categories must use a band scale"
+      elsif histogram_axis && explicit == :band
         raise ArgumentError, "histogram x axis must use a numeric scale"
-      elsif explicit == :time || explicit == "time" || (explicit.nil? && values.any? { |value| value.is_a?(::Time) || value.is_a?(Date) })
+      elsif explicit == :time || explicit == "time" || (explicit.nil? && !bar_band && values.any? { |value| value.is_a?(::Time) || value.is_a?(Date) })
         Scales::Time.new(values, options)
       elsif explicit == :band || (explicit.nil? && !histogram_axis && (bar_band || values.any? { |value| !value.nil? && !value.is_a?(Numeric) && !Data.number(value) }))
         Scales::Band.new(values, options)
       elsif explicit == :log
         warn "Inkplot ignores zero and negative values on a log axis." if values.any? { |value| (number = Data.number(value)) && !number.positive? }
+        options = { min: log_minimum(values) }.compact.merge(options) if value_axis && series.any? { |item| %i[bar histogram].include?(item.type) }
         Scales::Log.new(values, options)
       else
         raise ArgumentError, "unknown #{axis}-axis scale: #{explicit}" if explicit && explicit != :linear
@@ -961,6 +967,18 @@ module Inkplot
         end
         Scales::Linear.new(values, options, include_zero: include_zero)
       end
+    end
+
+    def baseline(scale, value)
+      scale.map(value.zero? && scale.is_a?(Scales::Log) ? scale.domain.first : value)
+    end
+
+    def log_minimum(values)
+      low = values.filter_map { |value| Data.number(value) }.select(&:positive?).min
+      return unless low
+
+      decade = 10.0**Math.log10(low).floor
+      decade < low ? decade : decade / 10
     end
 
     def ticks(scale)

@@ -260,6 +260,41 @@ RSpec.describe Inkplot do
     expect(Inkplot.bar({ "a" => 1, "b" => nil, "c" => 3 }).to_svg.scan("bar-mark").length).to eq(2)
   end
 
+  it "draws bars and histograms on a logarithmic value axis" do
+    vertical = Inkplot.plot do |plot|
+      plot.y_axis(scale: :log)
+      plot.bar(%w[A B], [10, 1000])
+    end
+    horizontal = Inkplot.plot do |plot|
+      plot.x_axis(scale: :log)
+      plot.bar(%w[A B], [10, 1000], horizontal: true)
+    end
+    histogram = Inkplot.plot do |plot|
+      plot.y_axis(scale: :log)
+      plot.histogram([0, 0, 0, 0, 5], bins: [0, 2, 4, 6])
+    end
+
+    expect(mark_sizes(vertical, "bar-mark", "height").each_cons(2).all? { |small, large| small.positive? && large > small }).to be(true)
+    expect(mark_sizes(horizontal, "bar-mark", "width").each_cons(2).all? { |small, large| small.positive? && large > small }).to be(true)
+    expect(mark_sizes(histogram, "histogram-mark", "height")).to match([be_positive, be_positive])
+  end
+
+  it "uses dates as bar categories and rejects numeric bar category axes" do
+    dates = [Date.new(2026, 1, 1), Date.new(2026, 2, 1)]
+    chart = Inkplot.plot do |plot|
+      plot.bar(dates, [1, 2])
+      plot.line(dates, [2, 1])
+    end
+
+    expect(tick_labels(chart, "middle")).to eq(%w[2026-01-01 2026-02-01])
+    expect do
+      Inkplot.plot do |plot|
+        plot.x_axis(type: :time)
+        plot.bar(dates, [1, 2])
+      end.to_svg
+    end.to raise_error(ArgumentError, /band scale/)
+  end
+
   def tick_labels(chart, anchor)
     size = anchor == "end" ? "11" : "10"
     REXML::XPath.match(REXML::Document.new(chart.to_svg), "/svg/text[@text-anchor='#{anchor}'][@font-size='#{size}']").map(&:text)

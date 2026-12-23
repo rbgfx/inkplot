@@ -9,6 +9,7 @@
 - Render PNG charts several times faster.
 - Draw horizontal bars, which were written with a negative height, and separate grouped ones.
 - Keep numeric axes numeric when a series contains `nil` or `NaN`. They were drawn as unordered categories, and bar charts raised an error.
+- Draw bars and histograms on logarithmic value axes, and accept `Date` and `Time` bar categories.
 
 ## [0.3.1] - 2026-09-25
 
