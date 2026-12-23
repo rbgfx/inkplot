@@ -913,6 +913,8 @@ module Inkplot
         when :line, :step
           segments = drawable_segments(drawable, item.options[:gaps] == :connect)
           segments.each do |segment|
+            next marks << lone_point(segment.first, index, color, item.options[:width] || 2) if segment.one?
+
             coordinates = segment.each_with_index.flat_map do |(px, py, _point), point_index|
               if item.type == :step && point_index.positive?
                 [[px, segment[point_index - 1][1]], [px, py]]
@@ -925,7 +927,7 @@ module Inkplot
           end
         when :area
           drawable_segments(drawable, false).each do |segment|
-            next if segment.empty?
+            next marks << lone_point(segment.first, index, color, 2) if segment.one?
 
             zero = baseline(y_scale, 0)
             polygon = [[segment.first[0], zero]] + segment.map { |px, py, _| [px, py] } + [[segment.last[0], zero]]
@@ -974,6 +976,11 @@ module Inkplot
         end
       end
       Scene.new(width:, height:, background: colors[:background], clip:, marks:, elements:)
+    end
+
+    # A line needs two points, so a point between gaps is drawn as a dot.
+    def lone_point((x, y, _point), series_index, color, line_width)
+      { type: :circle, class: "lone-point", series_index:, cx: x, cy: y, r: line_width + 1, fill: color, stroke: color }
     end
 
     def build_scale(values, options, axis, series)

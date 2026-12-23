@@ -354,6 +354,16 @@ RSpec.describe Inkplot do
     end
   end
 
+  it "draws a point without neighbors as a dot" do
+    dots = ->(chart) { REXML::XPath.match(REXML::Document.new(chart.to_svg), "//circle").length }
+
+    expect(dots.call(Inkplot.line([5]))).to eq(1)
+    expect(dots.call(Inkplot.line([1, nil, 3, nil, 5, 6]))).to eq(2)
+    expect(dots.call(Inkplot.line([1, nil, 3], gaps: :connect))).to eq(0)
+    expect(dots.call(Inkplot.plot { |plot| plot.area([4]) })).to eq(1)
+    expect(dots.call(Inkplot.plot { |plot| plot.step([4]) })).to eq(1)
+  end
+
   it "labels both ends of linear axes" do
     chart = Inkplot.line([2019, 2021, 2024], [-1500, 200, 1200])
     expect(tick_labels(chart, "end")).to eq(%w[-2000 -1000 0 1000 2000])
