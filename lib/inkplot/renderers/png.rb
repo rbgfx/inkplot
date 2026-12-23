@@ -5,6 +5,7 @@ module Inkplot
     module PNG
       # ponytail: 2x supersampling limits edge coverage accuracy; raise this or add exact area integration if visual tests show artifacts.
       ANTIALIAS = 2
+      TILE = 16
       COLORS = {
         "red" => "#FF0000", "blue" => "#0000FF", "green" => "#008000", "black" => "#000000", "white" => "#FFFFFF",
         "orange" => "#FFA500", "gray" => "#808080", "grey" => "#808080", "purple" => "#800080", "yellow" => "#FFFF00",
@@ -151,15 +152,15 @@ module Inkplot
         anchor = { start: 0, middle: mask.width / 2.0, end: mask.width }.fetch(element[:anchor] || :start)
         pivot_x = element[:x] * factor
         pivot_y = element[:y] * factor
-        angle = (element[:rotate] || 0) * Math::PI / 180
+        return blit_mask(image, mask, (pivot_x + 0.5 - anchor).round, (pivot_y + 0.5 - ascent).round, clip) unless element[:rotate]
+
+        angle = element[:rotate] * Math::PI / 180
         cosine = Math.cos(angle)
         sine = Math.sin(angle)
         bytes = mask.bytes
         mask.height.times do |row|
           mask.width.times do |column|
-            offset = ((row * mask.width) + column) * 4
-            alpha = bytes.getbyte(offset + 3)
-            next if alpha.zero?
+            next if bytes.getbyte((((row * mask.width) + column) * 4) + 3).zero?
 
             local_x = column + 0.5 - anchor
             local_y = row + 0.5 - ascent
@@ -167,11 +168,19 @@ module Inkplot
             y = (pivot_y + (local_x * sine) + (local_y * cosine)).round
             next if clip && !(x >= clip[0] && x < clip[2] && y >= clip[1] && y < clip[3])
 
-            image.fill_rect(x, y, 1, 1, bytes.byteslice(offset, 4).bytes, blend: :alpha)
+            image.blit(mask, x, y, sx: column, sy: row, w: 1, h: 1)
           end
         end
       end
       private_class_method :text
+
+      def blit_mask(image, mask, x, y, clip)
+        left, top, right, bottom = clip || [0, 0, image.width, image.height]
+        sx = [left - x, 0].max
+        sy = [top - y, 0].max
+        image.blit(mask, x + sx, y + sy, sx:, sy:, w: [mask.width, right - x].min - sx, h: [mask.height, bottom - y].min - sy)
+      end
+      private_class_method :blit_mask
 
       def text_mask(string, size, factor, pixels, fonts)
         if Inkplot.config.font
@@ -199,28 +208,24 @@ module Inkplot
       private_class_method :scaled_clip
 
       def downsample(image)
-        factor = ANTIALIAS
-        width = image.width / factor
-        height = image.height / factor
+        width = image.width / ANTIALIAS
+        height = image.height / ANTIALIAS
         source = image.bytes
-        block_size = image.width * factor * 4
-        offsets = Array.new(factor * factor) { |index| ((index / factor) * image.width) + (index % factor) }
+        row_size = image.width * 4
+        tile_size = TILE * ANTIALIAS * 4
+        # Most of a chart repeats a few tiles, so each distinct tile is averaged once.
+        tiles = Hash.new { |cache, key| cache[key] = downsample_tile(key) }
         previous_block = nil
         row = nil
         output = String.new(capacity: width * height * 4, encoding: Encoding::BINARY)
         height.times do |y|
-          block = source.byteslice(y * block_size, block_size)
+          block = source.byteslice(y * row_size * ANTIALIAS, row_size * ANTIALIAS)
           unless block == previous_block
-            pixels = block.unpack("N*")
-            row = Array.new(width) do |x|
-              left = x * factor
-              first = pixels[left]
-              if offsets.all? { |offset| pixels[left + offset] == first }
-                first.nobits?(0xff) ? 0 : first
-              else
-                average(offsets.map { |offset| pixels[left + offset] })
-              end
-            end.pack("N*")
+            row = String.new(capacity: width * 4, encoding: Encoding::BINARY)
+            0.step(row_size - 1, tile_size) do |left|
+              size = [tile_size, row_size - left].min
+              row << tiles[block.byteslice(left, size) << block.byteslice(row_size + left, size)]
+            end
             previous_block = block
           end
           output << row
@@ -228,6 +233,23 @@ module Inkplot
         Tessel::Image.from_rgba(width, height, output)
       end
       private_class_method :downsample
+
+      # Averages a strip of 2x2 blocks. The upper pixel row comes first in the bytes.
+      def downsample_tile(bytes)
+        pixels = bytes.unpack("N*")
+        lower = pixels.length / 2
+        Array.new(lower / 2) do |x|
+          left = x * 2
+          block = [pixels[left], pixels[left + 1], pixels[lower + left], pixels[lower + left + 1]]
+          first = block[0]
+          if first == block[1] && first == block[2] && first == block[3]
+            first.nobits?(0xff) ? 0 : first
+          else
+            average(block)
+          end
+        end.pack("N*")
+      end
+      private_class_method :downsample_tile
 
       def average(pixels)
         alpha = pixels.sum { |pixel| pixel & 0xff }
