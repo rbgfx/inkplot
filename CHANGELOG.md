@@ -2,10 +2,6 @@
 
 ## [Unreleased]
 
-## [0.3.2] - 2026-09-26
-
-- Keep histogram scales finite at extreme numeric values and distinguish very small chart values on axes.
-- Report when chart dimensions cannot fit labels or a legend.
 - Render PNG charts several times faster.
 - Draw horizontal bars, which were written with a negative height, and separate grouped ones.
 - Keep numeric axes numeric when a series contains `nil` or `NaN`. They were drawn as unordered categories, and bar charts raised an error.
@@ -15,6 +11,11 @@
 - Apply `color:` in `Inkplot.line` and `Inkplot.scatter` when the data is not a list of records.
 - Extend the y axis so that `hline` values outside the data stay visible.
 - Add `format:` to `x_axis` and `y_axis` for custom tick labels.
+
+## [0.3.2] - 2026-09-26
+
+- Keep histogram scales finite at extreme numeric values and distinguish very small chart values on axes.
+- Report when chart dimensions cannot fit labels or a legend.
 
 ## [0.3.1] - 2026-09-25
 
