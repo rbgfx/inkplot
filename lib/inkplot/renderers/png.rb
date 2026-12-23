@@ -31,7 +31,7 @@ module Inkplot
         clip = scene.clip.map { |coordinate| coordinate * factor }
         scene.marks.each do |mark|
           if mark[:type] == :circle
-            key = [mark[:series_index], mark[:cx].floor, mark[:cy].floor]
+            key = [mark[:series_index], mark[:cx].floor, mark[:cy].floor, mark[:r]]
             next if seen[key]
 
             seen[key] = true

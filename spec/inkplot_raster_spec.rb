@@ -43,6 +43,15 @@ RSpec.describe "Inkplot PNG output" do
     expect(pixel).to eq([255, 0, 0, 64])
   end
 
+  it "keeps a larger scatter point that shares a position with a smaller one" do
+    skip "tessel and glyphic are not on the load path" unless raster_dependencies?
+
+    chart = Inkplot.scatter([1, 1, 2], [1, 1, 2], size: [1, 9, 1], color: "#FF0000")
+    center = Inkplot.scatter([1, 2], [1, 2], size: [9, 1], color: "#FF0000")
+
+    expect(chart.to_image.bytes).to eq(center.to_image.bytes)
+  end
+
   it "renders every gallery chart at its own size" do
     skip "tessel and glyphic are not on the load path" unless raster_dependencies?
 
