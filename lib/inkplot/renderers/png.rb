@@ -277,14 +277,19 @@ module Inkplot
           max_y = [max_y, clip_bottom].min
           rgba = color.dup
           rgba[3] = (rgba[3] * opacity).round
-          (min_y...max_y).each do |y|
-            scan_y = y + 0.5
-            crossings = points.each_with_index.filter_map do |(x0, y0), index|
-              x1, y1 = points[(index + 1) % points.length]
-              next if y0 == y1 || !((y0 <= scan_y && scan_y < y1) || (y1 <= scan_y && scan_y < y0))
+          return if min_y >= max_y
 
-              [x0 + ((scan_y - y0) * (x1 - x0) / (y1 - y0)), y1 > y0 ? 1 : -1]
-            end.sort_by(&:first)
+          rows = Array.new(max_y - min_y) { [] }
+          points.each_with_index do |(x0, y0), index|
+            x1, y1 = points[(index + 1) % points.length]
+            top, bottom = [y0, y1].minmax
+            # Pixel rows are crossed at their center.
+            [(top - 0.5).ceil, min_y].max.upto([(bottom - 0.5).ceil, max_y].min - 1) do |y|
+              rows[y - min_y] << [x0 + ((y + 0.5 - y0) * (x1 - x0) / (y1 - y0)), y1 > y0 ? 1 : -1]
+            end
+          end
+          rows.each.with_index(min_y) do |crossings, y|
+            crossings.sort_by!(&:first)
             winding = 0
             start = nil
             crossings.each do |x, direction|

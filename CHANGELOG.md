@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Render PNG charts several times faster.
+- Render PNG charts several times faster, also lines that jump up and down over thousands of points.
 - Draw a dot for a line, step, or area point that has no neighbor. It was invisible.
 - Label the ends of numeric axes, which were drawn without a value.
 - Label every category that fits when names are long. Labels are rotated instead of skipped, wide y-axis labels are no longer cut off, and names and titles that still do not fit end in an ellipsis.
