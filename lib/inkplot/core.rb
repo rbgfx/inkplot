@@ -141,11 +141,11 @@ module Inkplot
   module Ticks
     module_function
 
-    def linear(minimum, maximum, count: 5)
+    def linear(minimum, maximum, count: 5, step: nil)
       return [minimum] if minimum >= maximum
       return [minimum, 0.0, maximum] unless (maximum - minimum).finite?
 
-      step = linear_step(minimum, maximum, count:)
+      step ||= linear_step(minimum, maximum, count:)
       first = (minimum / step).ceil * step
       last = (maximum / step).floor * step
       ticks = []
@@ -292,12 +292,12 @@ module Inkplot
         end
         raise ArgumentError, "linear axis minimum must be less than maximum" unless low < high
 
-        @ticks = Ticks.linear(low, high)
         if (high - low).finite?
           step = Ticks.linear_step(low, high)
           low = (low / step).floor * step if options[:min].nil?
           high = (high / step).ceil * step if options[:max].nil?
         end
+        @ticks = Ticks.linear(low, high, step:)
         @domain = [low, high]
       end
 
@@ -783,6 +783,8 @@ module Inkplot
       legend_width = legend_items.map { |label, _| TextMetrics.width(label, 11) }.max.to_f.ceil + 30
       show_legend = legend_items.length > 1 || (legend_items.length == 1 && builder.legend_options[:show_single])
       right = builder.legend_options[:position].to_s.end_with?("right") && show_legend ? legend_width + 18 : 18
+      # The last tick label is centered on the right edge of the plot.
+      right = [right, (TextMetrics.width(x_label.call(x_ticks.last), 10) / 2).ceil + 4].max if x_scale.is_a?(Scales::Linear)
       plot_width = width - right - left
       band = x_scale.is_a?(Scales::Band)
       gaps = [band ? x_ticks.length : x_ticks.length - 1, 1].max

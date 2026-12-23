@@ -275,7 +275,7 @@ RSpec.describe Inkplot do
   it "keeps numeric axes when values are missing" do
     chart = Inkplot.line([1, 2, Float::NAN, 4, 5], [2, nil, 40, 30, 10])
 
-    expect(tick_labels(chart, "end")).to eq(%w[10 20 30 40])
+    expect(tick_labels(chart, "end")).to eq(%w[0 10 20 30 40])
     expect(tick_labels(chart, "middle")).to eq(%w[1 2 3 4 5])
     expect(Inkplot.bar({ "a" => 1, "b" => nil, "c" => 3 }).to_svg.scan("bar-mark").length).to eq(2)
   end
@@ -336,7 +336,7 @@ RSpec.describe Inkplot do
       plot.hline(50, label: "limit")
     end
 
-    expect(tick_labels(chart, "end")).to eq(%w[20 40])
+    expect(tick_labels(chart, "end")).to eq(%w[0 20 40 60])
   end
 
   it "keeps a right-hand legend beside the plot area" do
@@ -352,6 +352,18 @@ RSpec.describe Inkplot do
       expect(swatches.map { |swatch| swatch[:points][0][0] }.min).to be > scene.clip[2]
       expect(labels.map { |label| label[:x] + Inkplot::TextMetrics.width(label[:text], 11) }.max).to be < 640
     end
+  end
+
+  it "labels both ends of linear axes" do
+    chart = Inkplot.line([2019, 2021, 2024], [-1500, 200, 1200])
+    expect(tick_labels(chart, "end")).to eq(%w[-2000 -1000 0 1000 2000])
+    expect(tick_labels(chart, "middle")).to eq(%w[2018 2020 2022 2024])
+
+    limited = Inkplot.plot do |plot|
+      plot.y_axis(min: 15, max: 95)
+      plot.line([20, 90])
+    end
+    expect(tick_labels(limited, "end")).to eq(%w[20 40 60 80])
   end
 
   it "formats axis ticks with a callable" do
