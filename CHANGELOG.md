@@ -9,6 +9,8 @@
 - Accept a color name in `color:` when the data are records. `Inkplot.line` and `Inkplot.scatter` looked for a column with that name and ignored the color.
 - Add a second y axis on the right with `y2_axis`, for marks with `axis: :y2`.
 - Add `Inkplot.grid`, which arranges several charts in one SVG or PNG.
+- Read the columns named with `x:` and `y:` in the marks of `Inkplot.plot`, as in `plot.line(records, x: :date, y: :revenue)`. The marks ignored the names and drew the first two columns.
+- Raise an error that lists the columns when the data have no column with the name in `x:`, `y:`, or `size:`. The chart was empty.
 - Give the clip path of an SVG chart an `id` that depends on its plot area. All charts used `plot-clip`, so a browser cut every chart in an HTML page to the plot area of the first one. Update SVG snapshots of your charts after you upgrade, also because of the tooltips.
 
 ## [0.4.0] - 2026-12-24

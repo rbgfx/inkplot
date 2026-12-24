@@ -54,10 +54,8 @@ module Inkplot
       data.is_a?(Hash) ? value(data, key) : data.map { |row| value(row.to_h, key) }
     end
 
-    def column?(data, key)
-      record = data.first.to_h
-      record.key?(key) || record.key?(key.is_a?(Symbol) ? key.to_s : key.to_sym)
-    end
+    def column?(data, key) = key?(data.first.to_h, key)
+    def key?(record, key) = record.key?(key) || record.key?(key.is_a?(Symbol) ? key.to_s : key.to_sym)
 
     def records?(data)
       first = data.first if data.is_a?(Array)
@@ -66,12 +64,19 @@ module Inkplot
 
     def rows(data, x: nil, y: nil, size: nil, group: nil)
       source = data.respond_to?(:headers) && data.respond_to?(:each) ? data : Array(data)
-      source.map do |row|
-        record = row.respond_to?(:to_h) ? row.to_h : row
+      records = source.map { |row| row.respond_to?(:to_h) ? row.to_h : row }
+      [x, y, size, group].select { |key| key.is_a?(Symbol) || key.is_a?(String) }.each { |key| check_column(records, key) }
+      records.map do |record|
         x_key = x || record.keys[0]
         y_key = y || record.keys[1]
         { x: value(record, x_key), y: number(value(record, y_key)), size: number(value(record, size)), group: value(record, group) }
       end
+    end
+
+    def check_column(records, key)
+      return if records.empty? || records.any? { |record| key?(record, key) }
+
+      raise ArgumentError, "the data have no column #{key.inspect}; the columns are #{records.first.keys.map(&:inspect).join(", ")}"
     end
 
     def value(record, key)
@@ -700,24 +705,24 @@ module Inkplot
 
     def legend(position: :top_right) = @legend_options = { position: position.to_sym }
 
-    def line(x, y = nil, label: nil, color: nil, dash: false, gaps: :break, cap: :butt, join: :miter, error: nil, **)
-      add(:line, points(x, y, error:), label:, color:, dash:, gaps:, cap:, join:, **)
+    def line(data, values = nil, x: nil, y: nil, label: nil, color: nil, dash: false, gaps: :break, cap: :butt, join: :miter, error: nil, **)
+      add(:line, points(data, values, x:, y:, error:), label:, color:, dash:, gaps:, cap:, join:, **)
     end
 
-    def scatter(x, y = nil, label: nil, color: nil, size: nil, radius: 4, error: nil, **)
-      add(:scatter, points(x, y, size:, error:), label:, color:, radius:, **)
+    def scatter(data, values = nil, x: nil, y: nil, label: nil, color: nil, size: nil, radius: 4, error: nil, **)
+      add(:scatter, points(data, values, x:, y:, size:, error:), label:, color:, radius:, **)
     end
 
-    def area(x, y = nil, label: nil, color: nil, stacked: false, **)
-      add(:area, Data.points(x, y), label:, color:, stacked:, **)
+    def area(data, values = nil, x: nil, y: nil, label: nil, color: nil, stacked: false, **)
+      add(:area, Data.points(data, values, x:, y:), label:, color:, stacked:, **)
     end
 
-    def step(x, y = nil, label: nil, color: nil, **)
-      add(:step, Data.points(x, y), label:, color:, **)
+    def step(data, values = nil, x: nil, y: nil, label: nil, color: nil, **)
+      add(:step, Data.points(data, values, x:, y:), label:, color:, **)
     end
 
-    def bar(categories, values = nil, label: nil, color: nil, horizontal: false, stacked: false, error: nil, **)
-      add(:bar, points(categories, values, error:), label:, color:, horizontal:, stacked:, **)
+    def bar(data, values = nil, x: nil, y: nil, label: nil, color: nil, horizontal: false, stacked: false, error: nil, **)
+      add(:bar, points(data, values, x:, y:, error:), label:, color:, horizontal:, stacked:, **)
     end
 
     def box(categories, values = nil, label: nil, color: nil, horizontal: false, axis: :y)

@@ -415,6 +415,23 @@ RSpec.describe Inkplot do
     expect { Inkplot.bar(%w[Ruby Go], [42]) }.to raise_error(ArgumentError, /same number/)
   end
 
+  it "reads the named columns of records in the builder" do
+    rows = [{ day: 1, cost: 5, revenue: 9 }, { day: 2, cost: 6, revenue: 12 }]
+
+    %i[line scatter area step bar].each do |mark|
+      chart = Inkplot.plot { |plot| plot.public_send(mark, rows, x: :day, y: :revenue) }
+      expect(chart.builder.series.first.points.map { |point| point.values_at(:x, :y) }).to eq([[1, 9.0], [2, 12.0]])
+    end
+  end
+
+  it "names the columns when the data do not have the one asked for" do
+    rows = [{ day: 1 }, { day: 2, "revenue" => 12 }]
+
+    expect(Inkplot.line(rows, x: "day", y: :revenue).to_svg).to include("lone-point")
+    expect { Inkplot.line(rows, x: :day, y: :revenu) }.to raise_error(ArgumentError, "the data have no column :revenu; the columns are :day")
+    expect { Inkplot.bar(CSV.parse("a,b\n1,2", headers: true), x: "date", y: "b") }.to raise_error(ArgumentError, /no column "date"; the columns are "a", "b"/)
+  end
+
   it "draws error bars at the ends of each interval and makes room for them" do
     chart = Inkplot.plot do |plot|
       plot.y_axis(min: 0, max: 10)
