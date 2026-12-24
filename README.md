@@ -151,11 +151,28 @@ end
 
 `color:` sets the color of the highest value, and `format:` takes a callable for the text of the values. A missing value leaves its cell empty.
 
+### Two y axes
+
+Give a mark `axis: :y2` to measure it on a second axis on the right, for values with another unit. `y2_axis` takes the same options as `y_axis`:
+
+```ruby
+months = %w[Mar Apr May Jun Jul Aug]
+chart = Inkplot.plot(title: "Tokyo climate") do |plot|
+  plot.y_axis(label: "Temperature (°C)", min: 0)
+  plot.y2_axis(label: "Rain (mm)", min: 0)
+  plot.bar(months, [117, 124, 137, 167, 153, 168], label: "Rain", axis: :y2)
+  plot.line(months, [9.1, 14.4, 18.8, 21.9, 25.6, 27.1], label: "Temperature")
+end
+chart.save("climate.svg")
+```
+
+Grid lines, `hline`, and `annotate` belong to the left axis, so at least one mark has to use it. Heatmaps and horizontal bars have no second axis.
+
 ### Dates and annotations
 
 For dated data, configure the x axis with `type: :time`. `plot.annotate(x, y, "text")` places text at a data point; `hline` and `vline` can also carry labels.
 
-The [gallery](examples/gallery/README.md) contains 23 runnable examples. Regenerate its SVG previews with:
+The [gallery](examples/gallery/README.md) contains 24 runnable examples. Regenerate its SVG previews with:
 
 ```sh
 ruby examples/gallery.rb

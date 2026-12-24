@@ -79,7 +79,13 @@ module InkplotGallery
                                        "Cat" => { "Cat" => 50, "Dog" => 7, "Bird" => 1 },
                                        "Dog" => { "Cat" => 11, "Dog" => 41, "Bird" => 0 },
                                        "Bird" => { "Cat" => 2, "Dog" => 3, "Bird" => 29 }
-                                     }, title: "Predicted animals", x_label: "Predicted", y_label: "Actual")]
+                                     }, title: "Predicted animals", x_label: "Predicted", y_label: "Actual")],
+      ["24-two-axes", Inkplot.plot(title: "Tokyo climate") do |p|
+        p.y_axis(label: "Degrees Celsius", min: 0)
+        p.y2_axis(label: "Millimeters", min: 0)
+        p.bar(%w[Mar Apr May Jun Jul Aug Sep Oct], [117, 124, 137, 167, 153, 168, 209, 197], label: "Rain", color: "#56B4E9", axis: :y2)
+        p.line(%w[Mar Apr May Jun Jul Aug Sep Oct], [9.1, 14.4, 18.8, 21.9, 25.6, 27.1, 23.3, 17.8], label: "Temperature", color: "#D55E00")
+      end]
     ]
   end
 end

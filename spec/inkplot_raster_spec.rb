@@ -18,6 +18,21 @@ RSpec.describe "Inkplot PNG output" do
     expect { chart.to_png }.to raise_error(LoadError, /install them with `gem install tessel glyphic`/) unless raster_dependencies?
   end
 
+  it "draws the right axis with its ticks" do
+    skip "tessel and glyphic are not on the load path" unless raster_dependencies?
+
+    chart = Inkplot.plot do |plot|
+      plot.line([1, 2], [1, 2])
+      plot.line([1, 2], [100, 300], axis: :y2)
+    end
+    image = chart.to_image
+    column = 639.downto(400).find { |x| image[x, 60] != [255, 255, 255, 255] }
+    beside = (18..326).reject { |y| image[column + 3, y] == [255, 255, 255, 255] }
+
+    expect(column).to be_between(600, 610)
+    expect(beside.slice_when { |a, b| b > a + 1 }.count).to eq(5)
+  end
+
   it "renders anti-aliased PNG bytes, honors scale, and saves PNG files" do
     skip "tessel and glyphic are not on the load path" unless raster_dependencies?
 

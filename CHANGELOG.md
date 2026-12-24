@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Add a second y axis on the right with `y2_axis`, for marks with `axis: :y2`.
+
 ## [0.4.0] - 2026-12-24
 
 Most charts look different from 0.3.2 because of the layout fixes below. Update image and SVG snapshots of your charts after you upgrade.

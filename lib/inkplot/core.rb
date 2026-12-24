@@ -651,8 +651,8 @@ module Inkplot
   end
 
   class Builder
-    attr_reader :width, :height, :theme, :series, :x_options, :y_options, :notes
-    attr_accessor :title_text, :x_label_text, :y_label_text, :legend_options
+    attr_reader :width, :height, :theme, :series, :x_options, :y_options, :y2_options, :notes
+    attr_accessor :title_text, :x_label_text, :y_label_text, :y2_label_text, :legend_options
 
     def initialize(width: 640, height: 360, theme: :light, title: nil, x_label: nil, y_label: nil, **_options)
       @width = Integer(width)
@@ -666,6 +666,7 @@ module Inkplot
       @y_label_text = y_label
       @x_options = {}
       @y_options = {}
+      @y2_options = {}
       @legend_options = { position: :top_right }
       @series = []
       @notes = []
@@ -683,6 +684,13 @@ module Inkplot
       validate_format(format)
       @y_label_text = label.to_s if label
       @y_options = { type:, scale:, min:, max:, order:, format: }.compact
+    end
+
+    # The axis on the right, for marks with `axis: :y2`.
+    def y2_axis(label: nil, type: nil, scale: nil, min: nil, max: nil, order: nil, format: nil)
+      validate_format(format)
+      @y2_label_text = label.to_s if label
+      @y2_options = { type:, scale:, min:, max:, order:, format: }.compact
     end
 
     def legend(position: :top_right) = @legend_options = { position: position.to_sym }
@@ -707,8 +715,8 @@ module Inkplot
       add(:bar, points(categories, values, error:), label:, color:, horizontal:, stacked:, **)
     end
 
-    def box(categories, values = nil, label: nil, color: nil, horizontal: false)
-      add(:box, BoxPlot.points(categories, values), label:, color:, horizontal:)
+    def box(categories, values = nil, label: nil, color: nil, horizontal: false, axis: :y)
+      add(:box, BoxPlot.points(categories, values), label:, color:, horizontal:, axis:)
     end
 
     def heatmap(data, x: nil, y: nil, value: nil, color: nil, format: nil)
@@ -716,8 +724,8 @@ module Inkplot
       add(:heatmap, Heatmap.points(data, x:, y:, value:), color:, format:)
     end
 
-    def histogram(values, bins: :auto, label: nil, color: nil)
-      add(:histogram, Histogram.points(values, bins), label:, color:)
+    def histogram(values, bins: :auto, label: nil, color: nil, axis: :y)
+      add(:histogram, Histogram.points(values, bins), label:, color:, axis:)
     end
 
     def hline(value, label: nil, color: nil, dash: true)
@@ -744,6 +752,11 @@ module Inkplot
       raise ArgumentError, "a heatmap cannot share its chart with other marks" if @series.any? { |item| item.type == :heatmap } || (type == :heatmap && @series.any?)
       raise ArgumentError, "error bars need a line, scatter, or bar mark" if options[:error]
       raise ArgumentError, "error bars cannot be drawn on stacked bars" if options[:stacked] && points.any? { |point| point[:low] }
+
+      options[:axis] = (options[:axis] || :y).to_sym
+      raise ArgumentError, "axis must be :y or :y2" unless %i[y y2].include?(options[:axis])
+      raise ArgumentError, "horizontal marks cannot use axis: :y2" if options[:axis] == :y2 && options[:horizontal]
+
       raise ArgumentError, "gaps must be :break or :connect" if options[:gaps] && !%i[break connect].include?(options[:gaps])
 
       if type == :line
@@ -895,12 +908,10 @@ module Inkplot
 
       warn "Inkplot cycles its eight-color palette after eight series." if series.length > Theme::PALETTE.length
       colors = Theme.colors(builder.theme)
+      right_series, left_series = series.partition { |item| item.options[:axis] == :y2 }
+      validate_axes(builder, left_series, right_series)
       x_values = series.flat_map { |item| item.points.flat_map { |point| [point[:x], point[:x0], point[:x1], point[:x2]].compact } }
-      y_values = plotted_values(series)
-      if series.any? { |item| item.options[:stacked] }
-        totals = stacked_totals(series)
-        y_values.concat(totals)
-      end
+      y_values = plotted_values(left_series) + stacked_totals(left_series)
       horizontal = series.any? { |item| banded?(item) && item.options[:horizontal] }
       if horizontal
         x_values = plotted_values(series)
@@ -912,7 +923,8 @@ module Inkplot
       x_options = builder.x_options
       y_options = builder.y_options
       x_scale = build_scale(x_values, x_options, :x, series)
-      y_scale = build_scale(y_values, y_options, :y, series)
+      y_scale = build_scale(y_values, y_options, :y, left_series)
+      y2_scale = build_scale(plotted_values(right_series) + stacked_totals(right_series), builder.y2_options, :y, right_series) if right_series.any?
       x_label = x_options[:format] || x_scale.method(:format)
       y_label = y_options[:format] || y_scale.method(:format)
       x_ticks = ticks(x_scale)
@@ -927,7 +939,14 @@ module Inkplot
       legend_items.uniq!(&:first)
       legend_width = legend_items.map { |label, _| TextMetrics.width(label, 11) }.max.to_f.ceil + 30
       show_legend = legend_items.length > 1 || (legend_items.length == 1 && builder.legend_options[:show_single])
-      right = show_legend && !LEGENDS_OVER_PLOT.include?(builder.legend_options[:position]) ? legend_width + 18 : 18
+      legend_beside = show_legend && !LEGENDS_OVER_PLOT.include?(builder.legend_options[:position])
+      right = legend_beside ? legend_width + 18 : 18
+      if y2_scale
+        y2_label = builder.y2_options[:format] || y2_scale.method(:format)
+        y2_ticks = ticks(y2_scale).map { |tick| [tick, TextMetrics.fit(y2_label.call(tick), [106, (width * 0.4).floor].max, 11)] }
+        y2_room = y2_ticks.map { |_, text| TextMetrics.width(text, 11) }.max.to_f.ceil + (builder.y2_label_text ? 32 : 14)
+        right = legend_beside ? right + y2_room : [right, y2_room].max
+      end
       heat = HeatScale.new(heatmap, builder.theme) if heatmap
       right = heat.key_width if heat
       # The last tick label is centered on the right edge of the plot.
@@ -955,6 +974,7 @@ module Inkplot
 
       x_scale.range = [left, width - right]
       y_scale.range = [height - bottom, top]
+      y2_scale&.range = y_scale.range
       clip = [left, top, width - right, height - bottom]
       marks = []
       elements = [{ type: :rect, x: 0, y: 0, width:, height:, fill: colors[:background] }]
@@ -979,12 +999,17 @@ module Inkplot
                       rotate: rotate_ticks ? -45 : nil }
       end
       elements << { type: :line, class: "axis-line", points: [[left, top], [left, height - bottom], [width - right, height - bottom]], stroke: colors[:axis], width: 1 }
+      elements.concat(right_axis(y2_scale, y2_ticks, clip, colors[:axis])) if y2_scale
       elements << { type: :text, x: width / 2.0, y: 22, text: TextMetrics.fit(builder.title_text, width - 40, 15), fill: colors[:foreground], anchor: :middle, size: 15 } if builder.title_text
       if builder.x_label_text
         elements << { type: :text, x: (left + width - right) / 2.0, y: height - 5, text: builder.x_label_text, fill: colors[:foreground], anchor: :middle,
                       size: 11 }
       end
       elements << { type: :text, x: 14, y: height / 2.0, text: builder.y_label_text, fill: colors[:foreground], anchor: :middle, size: 11, rotate: -90 } if builder.y_label_text
+      if builder.y2_label_text
+        elements << { type: :text, x: width - right + y2_room - 4, y: height / 2.0, text: builder.y2_label_text, fill: colors[:foreground], anchor: :middle,
+                      size: 11, rotate: -90 }
+      end
 
       if heat
         elements.concat(heat.key(clip, colors[:axis]))
@@ -993,9 +1018,11 @@ module Inkplot
 
       bars = series.select { |item| banded?(item) }
       bar_index = 0
+      y_scales = { y: y_scale, y2: y2_scale }
       positive_stack = Hash.new(0.0)
       negative_stack = Hash.new(0.0)
-      series.each_with_index do |item, index|
+      series.each_with_index do |item, index; y_scale|
+        y_scale = y_scales.fetch(item.options[:axis])
         color = item.color || Theme.series_color(index, builder.theme)
         points = item.points
         if item.type == :histogram
@@ -1142,6 +1169,7 @@ module Inkplot
 
       if show_legend
         x, y = legend_position(builder.legend_options[:position], clip, legend_items.length, legend_width)
+        x += y2_room if y2_scale && legend_beside
         legend_items.each_with_index do |(label, color), index|
           current_y = y + (index * 18)
           elements << { type: :line, points: [[x, current_y - 4], [x + 16, current_y - 4]], stroke: color, width: 2 }
@@ -1149,6 +1177,29 @@ module Inkplot
         end
       end
       Scene.new(width:, height:, background: colors[:background], clip:, marks:, elements:)
+    end
+
+    def validate_axes(builder, left_series, right_series)
+      if right_series.empty?
+        raise ArgumentError, "y2_axis needs a mark with axis: :y2" if builder.y2_label_text || builder.y2_options.any?
+
+        return
+      end
+      raise ArgumentError, "axis: :y2 needs another mark on the left y axis" if left_series.empty?
+      raise ArgumentError, "horizontal marks cannot share a chart with axis: :y2" if left_series.any? { |item| item.options[:horizontal] }
+      return unless [left_series, right_series].all? { |marks| marks.any? { |item| item.options[:stacked] } }
+
+      raise ArgumentError, "stacked bars must share one y axis"
+    end
+
+    # Grid lines belong to the left axis, so the values of the right one get tick marks.
+    def right_axis(scale, ticks, (_left, top, right, bottom), color)
+      marks = ticks.flat_map do |tick, text|
+        y = scale.map(tick)
+        [{ type: :line, class: "axis-tick", points: [[right, y], [right + 4, y]], stroke: color, width: 1 },
+         { type: :text, x: right + 8, y: y + 4, text:, fill: color, anchor: :start, size: 11 }]
+      end
+      [{ type: :line, class: "axis-line", points: [[right, top], [right, bottom]], stroke: color, width: 1 }, *marks]
     end
 
     def banded?(item) = %i[bar box].include?(item.type)

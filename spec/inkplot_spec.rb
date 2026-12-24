@@ -253,7 +253,7 @@ RSpec.describe Inkplot do
     require_relative "../examples/gallery"
 
     charts = InkplotGallery.charts
-    expect(charts.length).to eq(23)
+    expect(charts.length).to eq(24)
     expect(charts.map { |_, chart| REXML::Document.new(chart.to_svg).root.name }.uniq).to eq(["svg"])
     charts.each do |name, chart|
       expect(File.read(File.join(__dir__, "../examples/gallery/#{name}.svg"))).to eq(chart.to_svg)
@@ -575,6 +575,54 @@ RSpec.describe Inkplot do
     expect(tick_labels(chart, "middle")).to eq(["FY Q1", "FY Q2"])
     expect(tick_labels(chart, "end")).to eq(%w[$10k $15k $20k $25k $30k])
     expect { Inkplot.plot { |plot| plot.y_axis(format: "%d") } }.to raise_error(ArgumentError, /format/)
+  end
+
+  it "draws marks with axis: :y2 on a second scale with its own ticks and label" do
+    chart = Inkplot.plot do |plot|
+      plot.y_axis(label: "Temperature", min: 0, max: 30)
+      plot.y2_axis(label: "Rain", min: 0, max: 300, format: ->(value) { "#{value.round} mm" })
+      plot.bar(%w[May Jun], [150, 300], label: "Rain", axis: :y2)
+      plot.line(%w[May Jun], [15, 30], label: "Temperature")
+    end
+    document = REXML::Document.new(chart.to_svg)
+    bars = REXML::XPath.match(document, "//*[@class='bar-mark']")
+    line = REXML::XPath.match(document, "//*[@class='mark-line']").last.attributes["d"].scan(/[\d.]+/).map(&:to_f).each_slice(2).to_a
+    titles = REXML::XPath.match(document, "/svg/text[@transform][@font-size='11']").map(&:text)
+
+    expect(tick_labels(chart, "end")).to eq(%w[0 10 20 30])
+    expect(tick_labels(chart, "start", size: 11)).to eq(["0 mm", "100 mm", "200 mm", "300 mm", "Rain", "Temperature"])
+    expect(bars.map { |bar| bar.attributes["y"].to_f }).to eq(line.map(&:last))
+    expect(titles).to eq(%w[Temperature Rain])
+  end
+
+  it "keeps the right axis, its label, and a legend beside the plot apart" do
+    chart = Inkplot.plot do |plot|
+      plot.y2_axis(label: "Bytes")
+      plot.line([1, 2], [1, 2], label: "Count")
+      plot.line([1, 2], [1_000_000, 2_000_000], label: "Size", axis: :y2)
+    end
+    texts = REXML::XPath.match(REXML::Document.new(chart.to_svg), "/svg/text")
+    place = ->(text) { texts.find { |element| element.text == text }.attributes["x"].to_f }
+
+    expect(place["Bytes"] - 11).to be > place["2000000"] + Inkplot::TextMetrics.width("2000000", 11)
+    expect(place["Count"] - 22).to be > place["Bytes"]
+    expect(place["Count"] + Inkplot::TextMetrics.width("Count", 11)).to be < 640
+  end
+
+  it "rejects charts that a second y axis cannot describe" do
+    expect { Inkplot.plot { |plot| plot.line([1, 2], axis: :x2) } }.to raise_error(ArgumentError, /:y or :y2/)
+    expect { Inkplot.plot { |plot| plot.bar({ "a" => 1 }, horizontal: true, axis: :y2) } }.to raise_error(ArgumentError, /horizontal/)
+    expect { Inkplot.plot { |plot| plot.line([1, 2], axis: :y2) }.to_svg }.to raise_error(ArgumentError, /left y axis/)
+    unused = Inkplot.plot do |plot|
+      plot.y2_axis(label: "Rain")
+      plot.line([1, 2])
+    end
+    expect { unused.to_svg }.to raise_error(ArgumentError, /y2_axis needs a mark with axis: :y2/)
+    stacks = Inkplot.plot do |plot|
+      plot.bar({ "a" => 1 }, stacked: true)
+      plot.bar({ "a" => 90 }, stacked: true, axis: :y2)
+    end
+    expect { stacks.to_svg }.to raise_error(ArgumentError, /share one y axis/)
   end
 
   def error_paths(chart)
