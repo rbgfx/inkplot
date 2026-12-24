@@ -172,6 +172,20 @@ Grid lines, `hline`, and `annotate` belong to the left axis, so at least one mar
 
 For dated data, configure the x axis with `type: :time`. `plot.annotate(x, y, "text")` places text at a data point; `hline` and `vline` can also carry labels.
 
+### Several charts in one image
+
+`Inkplot.grid` arranges charts in rows, from left to right, for a report or a dashboard. The result has the methods of a chart, such as `save` and `to_svg`:
+
+```ruby
+signups = Inkplot.line([18, 25, 21, 36, 43], title: "Signups")
+plans = Inkplot.bar({ "Free" => 82, "Team" => 31, "Pro" => 12 }, title: "Plans")
+latency = Inkplot.histogram([12, 13, 15, 15, 18, 21, 26, 42], title: "Latency (ms)")
+report = Inkplot.grid([signups, plans, latency], columns: 2, title: "Week 51")
+report.save("report.png", scale: 2)
+```
+
+Each chart keeps its theme. A column is as wide as its widest chart, and a row as high as its highest one, so the charts line up. Pass `width:` and `height:` to `save` or `to_svg` to fit the whole grid into another size.
+
 The [gallery](examples/gallery/README.md) contains 24 runnable examples. Regenerate its SVG previews with:
 
 ```sh

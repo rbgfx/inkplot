@@ -63,6 +63,9 @@ module Inkplot
       Chart.new(builder)
     end
 
+    # Arranges charts in rows, from left to right.
+    def grid(charts, columns: 2, title: nil) = Grid.new(charts, columns:, title:)
+
     def sparkline(values)
       values = values.filter_map { |value| Data.number(value) }
       return "" if values.empty?

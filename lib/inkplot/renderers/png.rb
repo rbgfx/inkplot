@@ -42,6 +42,15 @@ module Inkplot
         downsample(image)
       end
 
+      # Each part is a scene and its position on the page.
+      def render_page(width, height, parts, background:, scale: 1)
+        images = parts.map { |scene, _x, _y| render(scene, scale:) }
+        scale = Integer(scale)
+        page = Tessel::Image.new(width * scale, height * scale, fill: background)
+        parts.zip(images) { |(_scene, x, y), image| page.blit(image, x * scale, y * scale) }
+        page
+      end
+
       def encode(image)
         require_dependencies
         Tessel::PNG.encode(image)

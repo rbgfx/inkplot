@@ -832,6 +832,60 @@ module Inkplot
     def series = builder.series
   end
 
+  # Several charts on one page. A column is as wide as its widest chart, and a row as high as its highest one.
+  class Grid < Chart
+    TITLE_HEIGHT = 36
+    private_constant :TITLE_HEIGHT
+
+    def initialize(charts, columns: 2, title: nil)
+      raise ArgumentError, "grid needs an array of charts" unless charts.is_a?(Array) && charts.any? && charts.all? { |chart| chart.is_a?(Chart) && !chart.is_a?(Grid) }
+      raise ArgumentError, "columns must be a positive Integer" unless columns.is_a?(Integer) && columns.positive?
+
+      super(charts.first.builder)
+      @rows = charts.each_slice(columns).to_a
+      @title = title
+    end
+
+    def width = column_widths.sum
+    def height = title_height + row_heights.sum
+
+    def to_svg(width: self.width, height: self.height)
+      Renderers::SVG.render_page(Integer(width), Integer(height), parts(width, height), background: colors[:background])
+    end
+
+    def to_image(width: self.width, height: self.height, scale: 1)
+      Renderers::PNG.render_page(Integer(width), Integer(height), parts(width, height), background: colors[:background], scale:)
+    end
+
+    private
+
+    def colors = Theme.colors(builder.theme)
+    def title_height = @title ? TITLE_HEIGHT : 0
+    def row_heights = @rows.map { |row| row.map(&:height).max }
+    def column_widths = Array.new(@rows.first.length) { |index| @rows.filter_map { |row| row[index]&.width }.max }
+
+    # The scenes with their positions.
+    def parts(width, height)
+      lefts = edges(column_widths, Integer(width))
+      tops = edges(row_heights, Integer(height) - title_height)
+      scenes = @rows.zip(tops.each_cons(2)).flat_map do |row, (top, bottom)|
+        row.zip(lefts.each_cons(2)).map { |chart, (left, right)| [SceneBuilder.call(chart, width: right - left, height: bottom - top), left, title_height + top] }
+      end
+      @title ? [[title_scene(Integer(width)), 0, 0], *scenes] : scenes
+    end
+
+    # The borders between the cells when they fill the given length.
+    def edges(sizes, length)
+      sizes.each_with_object([0]) { |size, sums| sums << (sums.last + size) }.map { |sum| sum * length / sizes.sum }
+    end
+
+    def title_scene(width)
+      elements = [{ type: :rect, x: 0, y: 0, width:, height: TITLE_HEIGHT, fill: colors[:background] },
+                  { type: :text, x: width / 2.0, y: 26, text: TextMetrics.fit(@title, width - 40, 18), fill: colors[:foreground], anchor: :middle, size: 18 }]
+      Scene.new(width:, height: TITLE_HEIGHT, background: colors[:background], clip: [0, 0, width, TITLE_HEIGHT], marks: [], elements:)
+    end
+  end
+
   # Colors the cells of a heatmap from a tint of the background to the full color.
   class HeatScale
     KEY_STEPS = 32

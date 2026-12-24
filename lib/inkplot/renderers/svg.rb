@@ -10,27 +10,42 @@ module Inkplot
 
       module_function
 
-      def render(scene)
-        width = scene.width
-        height = scene.height
-        x, y, right, bottom = scene.clip
-        output = [%(<?xml version="1.0" encoding="UTF-8"?>),
-                  %(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 #{width} #{height}" width="#{width}" height="#{height}" role="img" class="inkplot">),
-                  %(<defs><clipPath id="plot-clip"><rect x="#{n(x)}" y="#{n(y)}" width="#{n(right - x)}" height="#{n(bottom - y)}"/></clipPath></defs>)]
-        output.concat(scene.elements.map { |element| element_svg(element) }.compact)
+      def render(scene) = document(scene.width, scene.height, [scene], content(scene))
+
+      # Each part is a scene and its position on the page.
+      def render_page(width, height, parts, background:)
+        body = [element_svg({ type: :rect, x: 0, y: 0, width:, height:, fill: background })]
+        parts.each { |scene, x, y| body.push(%(<g class="chart" transform="translate(#{n(x)} #{n(y)})">), *content(scene), "</g>") }
+        document(width, height, parts.map(&:first), body)
+      end
+
+      def document(width, height, scenes, body)
+        [%(<?xml version="1.0" encoding="UTF-8"?>),
+         %(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 #{width} #{height}" width="#{width}" height="#{height}" role="img" class="inkplot">),
+         "<defs>", *scenes.map { |scene| clip_path(scene.clip) }.uniq, "</defs>", *body, "</svg>"].join
+      end
+
+      def clip_path(clip)
+        x, y, right, bottom = clip
+        %(<clipPath id="#{clip_id(clip)}"><rect x="#{n(x)}" y="#{n(y)}" width="#{n(right - x)}" height="#{n(bottom - y)}"/></clipPath>)
+      end
+
+      # Ids are shared by all charts inside one HTML page, so equal ids have to mean equal areas.
+      def clip_id(clip) = "plot-clip-#{clip.map { |edge| n(edge) }.join("-")}"
+
+      def content(scene)
+        output = scene.elements.filter_map { |element| element_svg(element) }
         output << %(<g class="series-marks">)
         # Circles and error bars are drawn whole at the edge of the plot. Other marks are clipped.
         scene.marks.chunk_while { |a, b| a[:series_index] == b[:series_index] && whole?(a) == whole?(b) }.each do |marks|
           series = marks.first[:series_index]
           names = %( class="series series-#{series}" data-series="#{series}") if series
-          clip = %( clip-path="url(#plot-clip)") unless whole?(marks.first)
+          clip = %( clip-path="url(##{clip_id(scene.clip)})") unless whole?(marks.first)
           output << "<g#{names}#{clip}>"
           output.concat(marks.filter_map { |mark| element_svg(mark) })
           output << "</g>"
         end
         output << "</g>"
-        output << "</svg>"
-        output.join
       end
 
       def whole?(mark) = mark[:type] == :circle || mark[:unclipped] == true

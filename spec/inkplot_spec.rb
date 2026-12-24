@@ -641,4 +641,57 @@ RSpec.describe Inkplot do
   def mark_sizes(chart, css_class, dimension)
     REXML::XPath.match(REXML::Document.new(chart.to_svg), "//*[@class='#{css_class}']").map { |mark| mark.attributes[dimension].to_f }
   end
+
+  describe ".grid" do
+    let(:charts) do
+      [Inkplot.line([1, 3, 2], title: "First"),
+       Inkplot.bar({ "a" => 1, "b" => 2 }, width: 300, height: 200),
+       Inkplot.line([5, 4], y_label: "ms", width: 400, height: 240)]
+    end
+
+    def positions(document)
+      REXML::XPath.match(document, "//*[@class='chart']").map { |group| group.attributes["transform"].scan(/[\d.]+/).map(&:to_i) }
+    end
+
+    it "places charts in rows below the title" do
+      grid = Inkplot.grid(charts, columns: 2, title: "Weekly <report>")
+      document = REXML::Document.new(grid.to_svg)
+
+      expect([grid.width, grid.height]).to eq([940, 36 + 360 + 240])
+      expect(positions(document)).to eq([[0, 0], [0, 36], [640, 36], [0, 396]])
+      expect(REXML::XPath.match(document, "//*[local-name()='text']").map(&:text)).to include("Weekly <report>", "First")
+    end
+
+    it "fills the requested size" do
+      document = REXML::Document.new(Inkplot.grid(charts, columns: 3).to_svg(width: 601, height: 180))
+
+      expect(document.root.attributes["viewBox"]).to eq("0 0 601 180")
+      expect(positions(document)).to eq([[0, 0], [287, 0], [421, 0]])
+    end
+
+    it "clips every chart to its own plot area" do
+      document = REXML::Document.new(Inkplot.grid([*charts, charts.first]).to_svg)
+      ids = REXML::XPath.match(document, "//*[local-name()='clipPath']").map { |path| path.attributes["id"] }
+      used = REXML::XPath.match(document, "//*[@clip-path]").map { |group| group.attributes["clip-path"][/#(.+)\)/, 1] }
+
+      expect(ids.uniq).to eq(ids)
+      expect(used.uniq).to match_array(ids)
+      expect(ids.length).to eq(3)
+    end
+
+    it "rejects anything but charts and a positive number of columns" do
+      [[], charts.first, [charts.first, 1], [Inkplot.grid(charts)]].each do |value|
+        expect { Inkplot.grid(value) }.to raise_error(ArgumentError, "grid needs an array of charts")
+      end
+      [0, 1.5, nil].each do |columns|
+        expect { Inkplot.grid(charts, columns:) }.to raise_error(ArgumentError, "columns must be a positive Integer")
+      end
+    end
+  end
+
+  it "gives charts with other plot areas other clip ids, so that they can share an HTML page" do
+    ids = [Inkplot.line([1, 2]), Inkplot.line([1, 2], title: "Title")].map { |chart| chart.to_svg[/clipPath id="([^"]+)"/, 1] }
+
+    expect(ids.uniq.length).to eq(2)
+  end
 end

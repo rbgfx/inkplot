@@ -49,6 +49,18 @@ RSpec.describe "Inkplot PNG output" do
     file&.unlink
   end
 
+  it "draws the charts of a grid as they look alone" do
+    skip "tessel and glyphic are not on the load path" unless raster_dependencies?
+
+    other = Inkplot.bar({ "a" => 1, "b" => 2 }, width: 300, height: 200)
+    image = Inkplot.grid([chart, other, other], title: "Report").to_image(scale: 2)
+
+    expect([image.width, image.height]).to eq([1880, 2 * (36 + 360 + 200)])
+    expect(image.crop(0, 72, 1280, 720).bytes).to eq(chart.to_image(scale: 2).bytes)
+    expect(image.crop(1280, 72, 600, 720).bytes).to eq(other.to_image(height: 360, scale: 2).bytes)
+    expect(image.crop(1280, 792, 600, 400).bytes.unpack("N*").uniq).to eq([0xffffffff])
+  end
+
   it "preserves edge colors when downsampling transparent pixels" do
     skip "tessel is not on the load path" unless raster_dependencies?
 

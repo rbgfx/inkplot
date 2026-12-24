@@ -38,6 +38,10 @@ module Inkplot
     def save: (String | Pathname path, ?width: Integer, ?height: Integer, ?scale: Integer) -> (String | Pathname)
   end
 
+  class Grid < Chart
+    def initialize: (Array[Chart] charts, ?columns: Integer, ?title: String?) -> void
+  end
+
   def self.config: () -> Config
   def self.plot: (?width: Integer, ?height: Integer, ?theme: Symbol, **untyped options) { (Builder) -> void } -> Chart
   def self.line: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?error: error, ?color: untyped, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
@@ -46,5 +50,6 @@ module Inkplot
   def self.box: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?horizontal: bool, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
   def self.heatmap: (untyped data, ?x: untyped, ?y: untyped, ?value: untyped, ?color: String?, ?format: (^(Float) -> untyped)?, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
   def self.histogram: (Array[untyped] data, ?bins: Symbol | Integer | Array[Numeric], ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
+  def self.grid: (Array[Chart] charts, ?columns: Integer, ?title: String?) -> Grid
   def self.sparkline: (Array[untyped] values) -> String
 end
