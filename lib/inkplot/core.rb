@@ -891,6 +891,35 @@ module Inkplot
     end
   end
 
+  # The text that a browser shows while the pointer rests on a mark. It has the plain values, because the format of an
+  # axis can be made for its ticks only.
+  module Tooltip
+    module_function
+
+    def value(value)
+      case value
+      when Float, Integer then Ticks.number_label(value)
+      when ::Time then value.strftime("%Y-%m-%d %H:%M:%S").delete_suffix(" 00:00:00")
+      else value.to_s
+      end
+    end
+
+    def point(point, label, separator: ": ") = [label, point.values_at(:x, :y).map { |number| value(number) }.join(separator)].compact.join("\n")
+
+    # Bin edges are rounded to a hundredth of the bin.
+    def bin(point, label)
+      width = point[:x1] - point[:x0]
+      digits = width.finite? ? 2 - Math.log10(width).floor : 0
+      edges = point.values_at(:x0, :x1).map { |edge| value(edge.round(digits)) }
+      [label, "#{edges.join(" to ")}: #{point[:y]}"].compact.join("\n")
+    end
+
+    def box(point, label)
+      low, q1, median, q3, high = point.values_at(:low, :q1, :y, :q3, :high).map { |number| value(number) }
+      [label, value(point[:x]), "median #{median}", "box #{q1} to #{q3}", "whiskers #{low} to #{high}"].compact.join("\n")
+    end
+  end
+
   # Colors the cells of a heatmap from a tint of the background to the full color.
   class HeatScale
     KEY_STEPS = 32
@@ -925,8 +954,9 @@ module Inkplot
         x = x_scale.map(point[:x])
         y = y_scale.map(point[:y])
         fill = blend(@low == @high ? 1.0 : (point[:value] - @low) / (@high - @low))
-        cell = { type: :rect, class: "heatmap-cell", series_index: 0, x: x - (width / 2), y: y - (height / 2), width: width - gap, height: height - gap, fill: hex(fill) }
-        fits ? [cell, { type: :text, series_index: 0, x:, y: y + 4, text:, fill: text_color(fill), anchor: :middle, size: 11 }] : [cell]
+        title = "#{Tooltip.value(point[:y])}, #{Tooltip.value(point[:x])}: #{text}"
+        cell = { type: :rect, class: "heatmap-cell", series_index: 0, x: x - (width / 2), y: y - (height / 2), width: width - gap, height: height - gap, fill: hex(fill), title: }
+        fits ? [cell, { type: :text, series_index: 0, x:, y: y + 4, text:, fill: text_color(fill), anchor: :middle, size: 11, title: }] : [cell]
       end
     end
 
@@ -1094,7 +1124,7 @@ module Inkplot
             next unless x0 && x1 && y0 && y1
 
             marks << { type: :rect, class: "histogram-mark", series_index: index, x: x0, y: [y0, y1].min, width: x1 - x0,
-                       height: (y0 - y1).abs, fill: color }
+                       height: (y0 - y1).abs, fill: color, title: Tooltip.bin(point, item.label) }
           end
           next
         end
@@ -1110,7 +1140,7 @@ module Inkplot
             next unless point[:y] && point[:x]
 
             center = category_scale.map(point[:x]) + ((current_bar_index - ((total - 1) / 2.0)) * slot)
-            marks.concat(box_marks(point, center, [slot * 0.7, 72].min, value_scale, item.options[:horizontal], color:, series_index: index, background: colors[:background]))
+            marks.concat(box_marks(point, center, [slot * 0.7, 72].min, value_scale, item.options[:horizontal], color:, series_index: index, background: colors[:background], label: item.label))
           end
           next
         end
@@ -1137,7 +1167,7 @@ module Inkplot
               category_y = y_scale.map(point[:x])
               offset = item.options[:stacked] ? 0 : (current_bar_index - ((total - 1) / 2.0)) * band
               marks << { type: :rect, class: "bar-mark", series_index: index, x: [value, zero].min, y: category_y - (band / 2) + offset, width: (value - zero).abs, height: band,
-                         fill: color }
+                         fill: color, title: Tooltip.point(point, item.label) }
               marks.concat(error_bar(point, category_y + offset, (band / 4).clamp(2, 6), x_scale, true, color: colors[:foreground], series_index: index))
             else
               band = x_scale.bandwidth * (item.options[:stacked] ? 0.78 : 0.82 / total)
@@ -1152,7 +1182,7 @@ module Inkplot
 
               offset = item.options[:stacked] ? 0 : (current_bar_index - ((total - 1) / 2.0)) * band
               marks << { type: :rect, class: "bar-mark", series_index: index, x: x - (band / 2) + offset, y: [y0, y1].min, width: [band - 1, 1].max, height: (y0 - y1).abs,
-                         fill: color }
+                         fill: color, title: Tooltip.point(point, item.label) }
               marks.concat(error_bar(point, x + offset - 0.5, (band / 4).clamp(2, 6), y_scale, false, color: colors[:foreground], series_index: index))
             end
           end
@@ -1170,7 +1200,7 @@ module Inkplot
         when :line, :step
           segments = drawable_segments(drawable, item.options[:gaps] == :connect)
           segments.each do |segment|
-            next marks << lone_point(segment.first, index, color, item.options[:width] || 2) if segment.one?
+            next marks << lone_point(segment.first, index, color, item.options[:width] || 2, item.label) if segment.one?
 
             coordinates = segment.each_with_index.flat_map do |(px, py, _point), point_index|
               if item.type == :step && point_index.positive?
@@ -1180,26 +1210,26 @@ module Inkplot
               end
             end
             marks << { type: :line, class: "mark-line", series_index: index, points: coordinates, stroke: color, width: item.options[:width] || 2,
-                       dash: item.options[:dash], cap: item.options[:cap], join: item.options[:join] }
+                       dash: item.options[:dash], cap: item.options[:cap], join: item.options[:join], title: item.label }
           end
         when :area
           if (layer = area_layers[index])
             next if layer.empty?
 
             bottom, top = [0, 1].map { |side| layer.map { |px, *sums| [px, baseline(y_scale, sums[side])] } }
-            next marks << lone_point(top.first, index, color, 2) if top.one?
+            next marks << lone_point([*top.first, item.points.first], index, color, 2, item.label) if top.one?
 
-            marks << { type: :polygon, class: "mark-area", series_index: index, points: top + bottom.reverse, fill: color, opacity: 0.6 }
-            marks << { type: :line, class: "series-area-line", series_index: index, points: top, stroke: color, width: 2 }
+            marks << { type: :polygon, class: "mark-area", series_index: index, points: top + bottom.reverse, fill: color, opacity: 0.6, title: item.label }
+            marks << { type: :line, class: "series-area-line", series_index: index, points: top, stroke: color, width: 2, title: item.label }
             next
           end
           drawable_segments(drawable, false).each do |segment|
-            next marks << lone_point(segment.first, index, color, 2) if segment.one?
+            next marks << lone_point(segment.first, index, color, 2, item.label) if segment.one?
 
             zero = baseline(y_scale, 0)
             polygon = [[segment.first[0], zero]] + segment.map { |px, py, _| [px, py] } + [[segment.last[0], zero]]
-            marks << { type: :polygon, class: "mark-area", series_index: index, points: polygon, fill: color, opacity: 0.28 }
-            marks << { type: :line, class: "series-area-line", series_index: index, points: segment.map { |px, py, _| [px, py] }, stroke: color, width: 2 }
+            marks << { type: :polygon, class: "mark-area", series_index: index, points: polygon, fill: color, opacity: 0.28, title: item.label }
+            marks << { type: :line, class: "series-area-line", series_index: index, points: segment.map { |px, py, _| [px, py] }, stroke: color, width: 2, title: item.label }
           end
         when :scatter
           valid = drawable.compact
@@ -1207,7 +1237,8 @@ module Inkplot
           valid.each do |px, py, point|
             radius = item.options[:radius]
             radius += (point[:size] - range[0]) / (range[1] - range[0]) * 5 if point[:size] && range && range[1] > range[0]
-            marks << { type: :circle, class: "series-point", series_index: index, cx: px, cy: py, r: radius, fill: color, stroke: colors[:background], stroke_width: [radius / 4.0, 1].min }
+            marks << { type: :circle, class: "series-point", series_index: index, cx: px, cy: py, r: radius, fill: color, stroke: colors[:background], stroke_width: [radius / 4.0, 1].min,
+                       title: Tooltip.point(point, item.label, separator: ", ") }
           end
         end
       end
@@ -1296,7 +1327,7 @@ module Inkplot
       segments.map { |points| { type: :line, points: horizontal ? points.map(&:reverse) : points, stroke: color, width: 1.5, unclipped: true, **attributes } }
     end
 
-    def box_marks(point, center, width, scale, horizontal, color:, series_index:, background:)
+    def box_marks(point, center, width, scale, horizontal, color:, series_index:, background:, label:)
       place = ->(position, value) { horizontal ? [value, position] : [position, value] }
       left = center - (width / 2)
       right = center + (width / 2)
@@ -1306,20 +1337,20 @@ module Inkplot
       end
       # The outline starts in the middle of a side, so its ends meet without a notch.
       outline = [[center, q1], [right, q1], [right, q3], [left, q3], [left, q1], [center, q1]].map { |position, value| place.call(position, value) }
-      outliers = point[:outliers].filter_map { |value| scale.map(value) }.map do |value|
-        cx, cy = place.call(center, value)
-        { type: :circle, class: "box-outlier", series_index:, cx:, cy:, r: 3, fill: color, stroke: background, stroke_width: 1 }
+      outliers = point[:outliers].filter_map { |value| (position = scale.map(value)) && [value, position] }.map do |value, position|
+        cx, cy = place.call(center, position)
+        { type: :circle, class: "box-outlier", series_index:, cx:, cy:, r: 3, fill: color, stroke: background, stroke_width: 1, title: Tooltip.point({ x: point[:x], y: value }, label) }
       end
       [*whiskers,
-       { type: :polygon, class: "box-mark", series_index:, points: outline, fill: color, opacity: 0.28 },
+       { type: :polygon, class: "box-mark", series_index:, points: outline, fill: color, opacity: 0.28, title: Tooltip.box(point, label) },
        { type: :line, class: "box-outline", series_index:, points: outline, stroke: color, width: 1.5 },
        { type: :line, class: "box-median", series_index:, points: [place.call(left, median), place.call(right, median)], stroke: color, width: 3 },
        *outliers]
     end
 
     # A line needs two points, so a point between gaps is drawn as a dot.
-    def lone_point((x, y, _point), series_index, color, line_width)
-      { type: :circle, class: "lone-point", series_index:, cx: x, cy: y, r: line_width + 1, fill: color, stroke: color }
+    def lone_point((x, y, point), series_index, color, line_width, label)
+      { type: :circle, class: "lone-point", series_index:, cx: x, cy: y, r: line_width + 1, fill: color, stroke: color, title: Tooltip.point(point, label) }
     end
 
     def build_scale(values, options, axis, series)

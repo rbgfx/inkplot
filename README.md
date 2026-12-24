@@ -70,6 +70,10 @@ png_bytes = chart.to_png
 
 Set `Inkplot.config.font` to a TrueType font path for Unicode text. Without a font path, PNG output uses Glyphic's small ASCII bitmap font; SVG uses the viewer's system fonts.
 
+## Tooltips in SVG
+
+A browser shows the values of a bar, a scatter point, a histogram bin, a box, or a heatmap cell while the pointer rests on it, and the label of a line or an area. Open the SVG file, or put the result of `to_svg` into an HTML page. Images in an `<img>` element have no tooltips.
+
 ## Data and output
 
 Charts accept arrays, hashes, CSV tables, and records with string or symbol keys. Scales include linear, logarithmic, time (`Time` and `Date`), and ordered categories. Light and dark themes, grouped and stacked bars, annotations, and terminal sparklines are included.

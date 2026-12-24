@@ -249,6 +249,35 @@ RSpec.describe Inkplot do
     svg&.unlink
   end
 
+  describe "tooltips" do
+    def titles(chart) = REXML::Document.new(chart.to_svg).elements.to_a("//title").map { |title| [title.parent.attributes["class"], title.text] }
+
+    it "names the series and the values of each mark" do
+      chart = Inkplot.plot do |plot|
+        plot.y_axis(format: ->(value) { { 0 => "none" }.fetch(value.to_i, "some") })
+        plot.bar(["<Q1>", "Q2"], [18, 23.5], label: "North & South")
+        plot.line(["<Q1>", "Q2"], [20, 21], label: "Goal")
+      end
+
+      expect(titles(chart)).to eq([["bar-mark", "North & South\n<Q1>: 18"], ["bar-mark", "North & South\nQ2: 23.5"], ["mark-line", "Goal"]])
+      expect(titles(Inkplot.scatter([1, 2], [0.25, 1e20]))).to eq([["series-point", "1, 0.25"], ["series-point", "2, 1e+20"]])
+      expect(titles(Inkplot.line([1, 2, 3]))).to eq([])
+    end
+
+    it "gives dates and times in full" do
+      expect(titles(Inkplot.bar([Date.new(2026, 3, 1)], [5]))).to eq([["bar-mark", "2026-03-01: 5"]])
+      expect(titles(Inkplot.scatter([Time.utc(2026, 3, 1), Time.utc(2026, 3, 1, 9, 30)], [5, 6])).map(&:last)).to eq(["2026-03-01, 5", "2026-03-01 09:30:00, 6"])
+    end
+
+    it "describes bins, boxes, and cells" do
+      expect(titles(Inkplot.histogram([0, 1, 2, 10], bins: 3)).map(&:last)).to eq(["0 to 3.33: 3", "3.33 to 6.67: 0", "6.67 to 10: 1"])
+      expect(titles(Inkplot.box({ "a" => [1, 2, 3, 4, 40] }))).to eq([["box-mark", "a\nmedian 3\nbox 2 to 4\nwhiskers 1 to 4"], ["box-outlier", "a: 40"]])
+      heatmap = Inkplot.heatmap({ "cat" => { "dog" => 7 } }, format: ->(value) { "#{value.to_i}x" })
+      expect(titles(heatmap)).to eq([["heatmap-cell", "cat, dog: 7x"], [nil, "cat, dog: 7x"]])
+      expect { Inkplot.histogram([-1e308, 1e308]).to_svg }.not_to raise_error
+    end
+  end
+
   it "stacks areas and closes the gap where one has no value" do
     chart = Inkplot.plot(width: 640, height: 360) do |plot|
       plot.y_axis(min: 0, max: 10)

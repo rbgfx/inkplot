@@ -51,6 +51,16 @@ module Inkplot
       def whole?(mark) = mark[:type] == :circle || mark[:unclipped] == true
 
       def element_svg(element)
+        svg = shape_svg(element)
+        return svg unless svg && element[:title]
+
+        title = "<title>#{escape(element[:title])}</title>"
+        element[:type] == :text ? svg.sub(">") { ">#{title}" } : "#{svg.delete_suffix("/>")}>#{title}</#{svg[/\w+/]}>"
+      end
+
+      def escape(text) = CGI.escapeHTML(text.to_s.delete(XML_FORBIDDEN))
+
+      def shape_svg(element)
         case element[:type]
         when :rect
           klass = element[:class] ? %( class="#{attr(element[:class])}") : ""
@@ -72,7 +82,7 @@ module Inkplot
         when :circle
           %(<circle class="#{attr(element[:class] || 'mark-point')}" cx="#{n(element[:cx])}" cy="#{n(element[:cy])}" r="#{n(element[:r])}" fill="#{attr(element[:fill])}" stroke="#{attr(element[:stroke])}" stroke-width="#{n(element[:stroke_width] || 0)}"/>)
         when :text
-          text = CGI.escapeHTML(element[:text].to_s.delete(XML_FORBIDDEN))
+          text = escape(element[:text])
           rotate = element[:rotate] ? %( transform="rotate(#{n(element[:rotate])} #{n(element[:x])} #{n(element[:y])})") : ""
           anchor = { start: "start", middle: "middle", end: "end" }.fetch(element[:anchor] || :start)
           %(<text x="#{n(element[:x])}" y="#{n(element[:y])}" fill="#{attr(element[:fill])}" text-anchor="#{anchor}" font-size="#{n(element[:size] || 12)}" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif, 'Noto Sans CJK JP'"#{rotate}>#{text}</text>)
