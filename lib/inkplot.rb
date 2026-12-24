@@ -32,13 +32,12 @@ module Inkplot
       quick(:scatter, data, values, x:, y:, size:, error:, color:, title:, x_label:, y_label:, **)
     end
 
-    def bar(data, values = nil, x: nil, y: nil, error: nil, title: nil, x_label: nil, y_label: nil, **options)
-      chart_options, mark_options = options.partition { |key, _| %i[width height theme].include?(key) }.map(&:to_h)
-      builder = Builder.new(**chart_options, title:, x_label:, y_label:)
-      points = Data.points(data, values, x:, y:)
-      points = Data.with_errors(points, data, error) if error
-      builder.add(:bar, points, **mark_options)
-      Chart.new(builder)
+    def area(data, values = nil, x: nil, y: nil, color: nil, title: nil, x_label: nil, y_label: nil, **)
+      quick(:area, data, values, x:, y:, color:, title:, x_label:, y_label:, **)
+    end
+
+    def bar(data, values = nil, x: nil, y: nil, error: nil, color: nil, title: nil, x_label: nil, y_label: nil, **)
+      quick(:bar, data, values, x:, y:, error:, color:, title:, x_label:, y_label:, **)
     end
 
     def box(data, values = nil, x: nil, y: nil, title: nil, x_label: nil, y_label: nil, **options)
@@ -82,7 +81,7 @@ module Inkplot
     def quick(type, data, values = nil, x:, y:, size: nil, error: nil, color: nil, title: nil, x_label: nil, y_label: nil, **options)
       chart_options, mark_options = options.partition { |key, _| %i[width height theme].include?(key) }.map(&:to_h)
       builder = Builder.new(**chart_options, title:, x_label:, y_label:)
-      if color && Data.records?(data)
+      if color && Data.records?(data) && Data.column?(data, color)
         rows = Data.rows(data, x:, y:, size:, group: color)
         rows = Data.with_errors(rows, data, error) if error
         rows.group_by { |point| point[:group] }.each do |group, points|

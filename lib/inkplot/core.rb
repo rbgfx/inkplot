@@ -54,6 +54,11 @@ module Inkplot
       data.is_a?(Hash) ? value(data, key) : data.map { |row| value(row.to_h, key) }
     end
 
+    def column?(data, key)
+      record = data.first.to_h
+      record.key?(key) || record.key?(key.is_a?(Symbol) ? key.to_s : key.to_sym)
+    end
+
     def records?(data)
       first = data.first if data.is_a?(Array)
       first&.then { |row| row.is_a?(Hash) || (row.respond_to?(:to_h) && !row.is_a?(Array)) } || (data.respond_to?(:headers) && data.respond_to?(:each))
@@ -703,8 +708,8 @@ module Inkplot
       add(:scatter, points(x, y, size:, error:), label:, color:, radius:, **)
     end
 
-    def area(x, y = nil, label: nil, color: nil, **)
-      add(:area, Data.points(x, y), label:, color:, **)
+    def area(x, y = nil, label: nil, color: nil, stacked: false, **)
+      add(:area, Data.points(x, y), label:, color:, stacked:, **)
     end
 
     def step(x, y = nil, label: nil, color: nil, **)
@@ -1073,6 +1078,7 @@ module Inkplot
       bars = series.select { |item| banded?(item) }
       bar_index = 0
       y_scales = { y: y_scale, y2: y2_scale }
+      area_layers = stacked_layers(series, x_scale)
       positive_stack = Hash.new(0.0)
       negative_stack = Hash.new(0.0)
       series.each_with_index do |item, index; y_scale|
@@ -1177,6 +1183,16 @@ module Inkplot
                        dash: item.options[:dash], cap: item.options[:cap], join: item.options[:join] }
           end
         when :area
+          if (layer = area_layers[index])
+            next if layer.empty?
+
+            bottom, top = [0, 1].map { |side| layer.map { |px, *sums| [px, baseline(y_scale, sums[side])] } }
+            next marks << lone_point(top.first, index, color, 2) if top.one?
+
+            marks << { type: :polygon, class: "mark-area", series_index: index, points: top + bottom.reverse, fill: color, opacity: 0.6 }
+            marks << { type: :line, class: "series-area-line", series_index: index, points: top, stroke: color, width: 2 }
+            next
+          end
           drawable_segments(drawable, false).each do |segment|
             next marks << lone_point(segment.first, index, color, 2) if segment.one?
 
@@ -1243,7 +1259,7 @@ module Inkplot
       raise ArgumentError, "horizontal marks cannot share a chart with axis: :y2" if left_series.any? { |item| item.options[:horizontal] }
       return unless [left_series, right_series].all? { |marks| marks.any? { |item| item.options[:stacked] } }
 
-      raise ArgumentError, "stacked bars must share one y axis"
+      raise ArgumentError, "stacked marks must share one y axis"
     end
 
     # Grid lines belong to the left axis, so the values of the right one get tick marks.
@@ -1355,9 +1371,25 @@ module Inkplot
     end
 
     def stacked_totals(series)
-      series.select { |item| item.type == :bar && item.options[:stacked] }
-            .flat_map(&:points).group_by { |point| point[:x] }.values.flat_map do |points|
-        [points.sum { |point| [Data.number(point[:y]) || 0, 0].max }, points.sum { |point| [Data.number(point[:y]) || 0, 0].min }]
+      series.select { |item| %i[bar area].include?(item.type) && item.options[:stacked] }
+            .flat_map { |item| item.points.map { |point| [[item.type, point[:x]], point[:y] || 0] } }.group_by(&:first).values.flat_map do |values|
+        [values.sum { |_, value| [value, 0].max }, values.sum { |_, value| [value, 0].min }]
+      end
+    end
+
+    # Maps the index of each stacked area to its positions along the x axis with the sums below and above it. An area without a value
+    # at the position of another one is as thin as a line there, so the areas always meet.
+    def stacked_layers(series, x_scale)
+      areas = series.each_index.select { |index| series[index].type == :area && series[index].options[:stacked] }
+      values = areas.map do |index|
+        series[index].points.each_with_object(Hash.new(0)) { |point, sums| (px = x_scale.map(point[:x])) && sums[px] += point[:y] || 0 }
+      end
+      positions = values.flat_map(&:keys).uniq.sort
+      sums = positions.map { 0 }
+      areas.zip(values).to_h do |index, heights|
+        below = sums
+        sums = below.zip(positions).map { |sum, px| sum + heights[px] }
+        [index, positions.zip(below, sums)]
       end
     end
 

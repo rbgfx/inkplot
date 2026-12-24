@@ -86,6 +86,21 @@ Inkplot.bar(%w[Ruby Go Rust], [42, 28, 34])
 Inkplot.bar([{ lang: "Ruby", stars: 42 }, { lang: "Go", stars: 28 }], x: :lang, y: :stars)
 ```
 
+### Grouped and stacked charts
+
+Name a column of the records with `color:` to draw one series for each of its values, with a legend. `line`, `scatter`, `area`, and `bar` accept it. Add `stacked: true` to `bar` or `area` to show the parts of a total:
+
+```ruby
+requests = [
+  { day: "Mon", service: "Web", count: 30 }, { day: "Mon", service: "API", count: 44 },
+  { day: "Tue", service: "Web", count: 24 }, { day: "Tue", service: "API", count: 51 }
+]
+Inkplot.bar(requests, x: :day, y: :count, color: :service).save("grouped.svg")
+Inkplot.area(requests, x: :day, y: :count, color: :service, stacked: true).save("stacked.svg")
+```
+
+In the builder, pass `stacked: true` to each `plot.bar` or `plot.area`. The first one is at the bottom. A stacked area without a value at some position counts as 0 there.
+
 ### Scatter points
 
 `size:` in `scatter` maps a number for each point, or a column of the records, to larger dots. `radius:` sets the smallest dot in pixels. The default is 4, and a smaller value keeps thousands of points apart:
@@ -186,7 +201,7 @@ report.save("report.png", scale: 2)
 
 Each chart keeps its theme. A column is as wide as its widest chart, and a row as high as its highest one, so the charts line up. Pass `width:` and `height:` to `save` or `to_svg` to fit the whole grid into another size.
 
-The [gallery](examples/gallery/README.md) contains 24 runnable examples. Regenerate its SVG previews with:
+The [gallery](examples/gallery/README.md) contains 25 runnable examples. Regenerate its SVG previews with:
 
 ```sh
 ruby examples/gallery.rb
@@ -197,7 +212,7 @@ ruby examples/gallery.rb
 - `to_svg` returns a standalone SVG string; `save` writes `.svg` or `.png` files. `to_png` returns PNG bytes and `to_image` returns a `Tessel::Image`.
 - Paired x/y arrays must have the same length. Non-finite y values break line segments by default; use `gaps: :connect` to bridge them.
 - `hline` extends the y axis when its value is outside the data. Bar, box, and heatmap categories always use a band scale, and a heatmap cannot share its chart with other marks.
-- Error bars cannot be combined with stacked bars, and error values must not be negative.
+- Stacked marks share one y axis. Error bars cannot be combined with stacked bars, and error values must not be negative.
 - Explicit axis limits must be ordered. Log scales omit non-positive values. Time axes reject mixed time zones while preserving local daylight-saving transitions.
 - Invalid scales, colors, dimensions, and file extensions raise `ArgumentError`.
 - Charts provide `_repr_svg_` for notebook frontends and `to_inlay` for [Inlay](https://github.com/rbgfx/inlay); neither is a runtime dependency.

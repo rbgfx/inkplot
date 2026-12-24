@@ -85,6 +85,11 @@ module InkplotGallery
         p.y2_axis(label: "Millimeters", min: 0)
         p.bar(%w[Mar Apr May Jun Jul Aug Sep Oct], [117, 124, 137, 167, 153, 168, 209, 197], label: "Rain", color: "#56B4E9", axis: :y2)
         p.line(%w[Mar Apr May Jun Jul Aug Sep Oct], [9.1, 14.4, 18.8, 21.9, 25.6, 27.1, 23.3, 17.8], label: "Temperature", color: "#D55E00")
+      end],
+      ["25-stacked-areas", Inkplot.plot(title: "Requests by service") do |p|
+        p.area((1..8).to_a, [30, 24, 21, 39, 31, 29, 41, 36], label: "Web", stacked: true)
+        p.area((1..8).to_a, [44, 45, 42, 30, 46, 31, 43, 41], label: "API", stacked: true)
+        p.area((1..8).to_a, [45, 27, 48, 12, 9, 22, 26, 31], label: "Jobs", stacked: true)
       end]
     ]
   end

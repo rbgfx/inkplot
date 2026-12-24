@@ -249,11 +249,46 @@ RSpec.describe Inkplot do
     svg&.unlink
   end
 
+  it "stacks areas and closes the gap where one has no value" do
+    chart = Inkplot.plot(width: 640, height: 360) do |plot|
+      plot.y_axis(min: 0, max: 10)
+      plot.area([1, 2, 3], [2, 4, 3], label: "a", stacked: true)
+      plot.area([3, 1], [5, 1], label: "b", stacked: true)
+    end
+    paths = REXML::Document.new(chart.to_svg).elements.to_a("//path[@class='mark-area']").map do |path|
+      path.attributes["d"].scan(/[-\d.]+/).map(&:to_f).each_slice(2).map { |x, y| [x, (326 - y) / 30.8] }
+    end
+    left, middle, right = paths.first.first(3).map(&:first)
+
+    expect(paths.map { |path| path.map { |x, y| [[left, middle, right].index(x), y.round(1)] } }).to eq(
+      [[[0, 2], [1, 4], [2, 3], [2, 0], [1, 0], [0, 0]], [[0, 3], [1, 4], [2, 8], [2, 3], [1, 4], [0, 2]]]
+    )
+  end
+
+  it "makes room for the sum of stacked areas" do
+    areas = Inkplot.plot { |plot| 3.times { plot.area([1, 2], [30, 40], stacked: true) } }
+
+    expect(areas.to_svg).to include(">150</text>")
+  end
+
+  it "groups areas and bars by a column of the records" do
+    rows = [%w[Mon Web], %w[Mon Api], %w[Tue Web], %w[Tue Api]].each_with_index.map { |(day, source), index| { day:, source:, count: index + 1 } }
+
+    %i[area bar].each do |mark|
+      expected = Inkplot.plot do |plot|
+        plot.public_send(mark, %w[Mon Tue], [1, 3], label: "Web", stacked: true)
+        plot.public_send(mark, %w[Mon Tue], [2, 4], label: "Api", stacked: true)
+      end
+      expect(Inkplot.public_send(mark, rows, x: :day, y: :count, color: :source, stacked: true).to_svg).to eq(expected.to_svg)
+      expect(Inkplot.public_send(mark, rows.first(1), x: :day, y: :count, color: "red").to_svg).to include('fill="red"')
+    end
+  end
+
   it "builds valid SVG gallery examples" do
     require_relative "../examples/gallery"
 
     charts = InkplotGallery.charts
-    expect(charts.length).to eq(24)
+    expect(charts.length).to eq(25)
     expect(charts.map { |_, chart| REXML::Document.new(chart.to_svg).root.name }.uniq).to eq(["svg"])
     charts.each do |name, chart|
       expect(File.read(File.join(__dir__, "../examples/gallery/#{name}.svg"))).to eq(chart.to_svg)

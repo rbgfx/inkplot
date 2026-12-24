@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 - Render PNG lines and areas faster when many points share a pixel column. A line through 50,000 random values takes about a seventh of the time. Such lines lose a few stray pixels at their edges, and lines with fewer points do not change.
+- Stack areas with `stacked: true` in `plot.area`, which ignored the option and drew the areas over each other.
+- Add `Inkplot.area`, and draw one series for each value of a column with `color:` in `Inkplot.bar`, as in `Inkplot.line`.
+- Accept a color name in `color:` when the data are records. `Inkplot.line` and `Inkplot.scatter` looked for a column with that name and ignored the color.
 - Add a second y axis on the right with `y2_axis`, for marks with `axis: :y2`.
 - Add `Inkplot.grid`, which arranges several charts in one SVG or PNG.
 - Give the clip path of an SVG chart an `id` that depends on its plot area. All charts used `plot-clip`, so a browser cut every chart in an HTML page to the plot area of the first one. Update SVG snapshots of your charts after you upgrade.
