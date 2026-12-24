@@ -90,6 +90,56 @@ RSpec.describe Inkplot do
     ENV["TZ"] = previous_timezone
   end
 
+  it "names the day on hour axes that span several days" do
+    nights = Inkplot::Scales::Time.new([Time.utc(2026, 11, 3, 20), Time.utc(2026, 11, 4, 6)])
+    days = Inkplot::Scales::Time.new([Time.utc(2026, 11, 3), Time.utc(2026, 11, 5, 12)])
+
+    expect(nights.ticks.map { |tick| nights.format(tick) }).to eq(["21:00", "2026-11-04", "03:00", "06:00"])
+    expect(days.ticks.map { |tick| days.format(tick) }).to eq(["2026-11-03", "12:00", "2026-11-04", "12:00", "2026-11-05", "12:00"])
+  end
+
+  it "keeps month and year ticks inside the data" do
+    months = Inkplot::Scales::Time.new([Date.new(2026, 1, 31), Date.new(2026, 12, 31)])
+    years = Inkplot::Scales::Time.new([Date.new(2020, 6, 1), Date.new(2026, 6, 1)])
+
+    expect(months.format(months.ticks.first)).to eq("2026-03")
+    expect(years.format(years.ticks.first)).to eq("2021")
+  end
+
+  it "makes room for the last label of a time axis" do
+    chart = Inkplot.line((Date.new(2026, 11, 1)..Date.new(2026, 11, 30)).to_a, (1..30).to_a)
+    scene = Inkplot::SceneBuilder.call(chart, width: 640, height: 360)
+    label = scene.elements.find { |element| element[:text] == "2026-11-30" }
+
+    expect(label[:x] + (Inkplot::TextMetrics.width(label[:text], 10) / 2)).to be <= 640
+  end
+
+  it "reads dates and times from strings on a time axis" do
+    dates = Inkplot::Scales::Time.new(["2026-11-01", "2026/11/8", nil, "2026-12"])
+    dates.range = [0, 30]
+    times = Inkplot::Scales::Time.new(["2026-11-01 10:00", "2026-11-01T16:00:00"], min: "2026-11-01 09:00")
+    zoned = Inkplot::Scales::Time.new(["2026-11-01T10:00:00+09:00", "2026-11-01T16:00:00+09:00"])
+
+    expect(["2026-11-01", "2026/11/8", Date.new(2026, 12, 1)].map { |value| dates.map(value) }).to eq([0, 7, 30])
+    expect(times.domain).to eq([Time.local(2026, 11, 1, 9).to_f, Time.local(2026, 11, 1, 16).to_f])
+    expect(zoned.format(zoned.ticks.first)).to eq("10:00")
+    ["Monday", "2026-13-01", "2026-11-01 lunch", 5].each do |value|
+      expect { Inkplot::Scales::Time.new([value]) }.to raise_error(ArgumentError, /time axis/)
+    end
+  end
+
+  it "labels log axes whose data stay between two powers of ten" do
+    expect(Inkplot::Scales::Log.new([30, 48]).ticks).to eq([30, 35, 40, 45])
+    expect(Inkplot::Scales::Log.new([30, 80]).ticks).to eq([40, 60, 80])
+  end
+
+  it "gives whole numbers in a narrow range one bin each" do
+    dice = [1, 1, 2, 3, 3, 3, 4, 5, 6, 6] * 10
+    expect(Inkplot::Histogram.points(dice, :auto).map { |bin| bin.values_at(:x, :y) }).to eq([[1, 20], [2, 10], [3, 30], [4, 10], [5, 10], [6, 20]])
+    expect(Inkplot::Histogram.points([4, 4], :auto).map { |bin| bin.values_at(:x0, :x1, :y) }).to eq([[3.5, 4.5, 2]])
+    expect(Inkplot::Histogram.points([1e16, 1e16], :auto).sum { |bin| bin[:y] }).to eq(2)
+  end
+
   it "bins histogram data using fixed edges and Freedman-Diaconis auto sizing" do
     chart = Inkplot.histogram([0, 1, 2, 3, 4], bins: [0, 2, 4])
     points = chart.builder.series.first.points

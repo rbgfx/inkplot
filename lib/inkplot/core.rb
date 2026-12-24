@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "date"
+require "time"
 
 module Inkplot
   module Data
@@ -158,6 +159,8 @@ module Inkplot
               end
       count = count.clamp(1, values.length) if bins == :auto
       span = high - low
+      return whole_number_edges(values) if bins == :auto && span / count < 2 && values.all? { |value| value == value.floor && value.abs < 1e15 }
+
       Array.new(count + 1) do |index|
         if index.zero?
           low
@@ -170,6 +173,13 @@ module Inkplot
       end.uniq
     end
     private_class_method :edges
+
+    # Bins that hold one whole number here and two there would show peaks that are not in the data.
+    def whole_number_edges(values)
+      low, high = values.minmax
+      Array.new((high - low).to_i + 2) { |index| low - 0.5 + index }
+    end
+    private_class_method :whole_number_edges
 
     def validate_edges(values)
       edges = values.map { |value| Data.number(value) }
@@ -250,12 +260,9 @@ module Inkplot
     def log(minimum, maximum)
       low = Math.log10(minimum).floor
       high = Math.log10(maximum).ceil
-      exponents = (low..high).to_a
-      if high - low <= 2
-        exponents.flat_map { |power| [1, 2, 5].map { |multiple| multiple * (10.0**power) } }.grep(minimum..maximum)
-      else
-        exponents.map { |power| 10.0**power }.grep(minimum..maximum)
-      end
+      multiples = high - low <= 2 ? [1, 2, 5] : [1]
+      ticks = (low..high).flat_map { |power| multiples.map { |multiple| multiple * (10.0**power) } }.grep(minimum..maximum)
+      ticks.length < 2 ? linear(minimum, maximum) : ticks
     end
 
     def time(minimum, maximum, offset: 0)
@@ -265,6 +272,7 @@ module Inkplot
               else
                 time_ticks(minimum, maximum, offset, unit, amount)
               end
+      ticks = ticks.select { |tick| tick.to_f >= minimum }
       ticks.empty? ? [zoned_time(minimum, offset), zoned_time(maximum, offset)].uniq : ticks
     end
 
@@ -469,7 +477,8 @@ module Inkplot
       attr_accessor :range
 
       def initialize(values, options = {})
-        values = values.compact
+        values = values.compact.map { |value| moment(value) }
+        options = options.merge(options.slice(:min, :max).transform_values { |value| moment(value) })
         raise ArgumentError, "time axis needs Time or Date values" unless values.all? { |value| value.is_a?(::Time) || value.is_a?(Date) }
 
         times = values.grep(::Time)
@@ -512,10 +521,11 @@ module Inkplot
         @domain = [low, high]
         @tick_unit, = Ticks.time_interval(high - low)
         @ticks = Ticks.time(low, high, offset: @offset)
+        @several_days = @ticks.first.to_date != @ticks.last.to_date
       end
 
       def map(value)
-        number = timestamp(value)
+        number = timestamp(moment(value))
         return nil unless number
 
         @range[0] + ((number - @domain[0]) * (@range[1] - @range[0]) / (@domain[1] - @domain[0]))
@@ -531,7 +541,7 @@ module Inkplot
                end
         format_string = case @tick_unit
                         when :second then "%H:%M:%S"
-                        when :minute, :hour then "%H:%M"
+                        when :minute, :hour then @several_days && time.hour.zero? && time.min.zero? ? "%Y-%m-%d" : "%H:%M"
                         when :day, :week then "%Y-%m-%d"
                         when :month then "%Y-%m"
                         when :year then "%Y"
@@ -540,6 +550,16 @@ module Inkplot
       end
 
       private
+
+      # Reads the text of a CSV column, such as 2026-11-30, 2026/11/30 14:05, or 2026-11.
+      def moment(value)
+        return value unless value.is_a?(String)
+
+        _, year, month, day, time = *value.match(%r{\A\s*(\d{4})[-/](\d{1,2})(?:[-/](\d{1,2})([T\s]+\d.*)?)?\s*\z})
+        time ? ::Time.parse(value) : Date.new(*[year, month, day || 1].map(&:to_i))
+      rescue ArgumentError
+        raise ArgumentError, "time axis cannot read #{value.inspect}; write it like 2026-11-30 or 2026-11-30 14:05"
+      end
 
       def time_offset(value)
         return value.utc_offset if value.is_a?(::Time)
@@ -1043,10 +1063,9 @@ module Inkplot
       end
       heat = HeatScale.new(heatmap, builder.theme) if heatmap
       right = heat.key_width if heat
-      # The last tick label is centered on the right edge of the plot.
-      right = [right, (TextMetrics.width(x_label.call(x_ticks.last), 10) / 2).ceil + 4].max if x_scale.is_a?(Scales::Linear)
-      plot_width = width - right - left
       band = x_scale.is_a?(Scales::Band)
+      right = [right, last_label_room(x_scale, x_label, width - left)].max unless band
+      plot_width = width - right - left
       gaps = [band ? x_ticks.length : x_ticks.length - 1, 1].max
       tick_gap = [plot_width.to_f / gaps, 1].max
       longest_tick = x_ticks.map { |tick| TextMetrics.width(x_label.call(tick), 10) }.max.to_f
@@ -1283,6 +1302,14 @@ module Inkplot
         end
       end
       Scene.new(width:, height:, background: colors[:background], clip:, marks:, elements:)
+    end
+
+    # The margin that the last tick label needs on the right, where it is centered on its tick.
+    def last_label_room(scale, label, available)
+      overhang = (TextMetrics.width(label.call(scale.ticks.last), 10) / 2) + 4
+      scale.range = [0.0, 1.0]
+      position = scale.map(scale.ticks.last)
+      position.positive? ? ((overhang - ((1 - position) * available)) / position).ceil : 0
     end
 
     def validate_axes(builder, left_series, right_series)

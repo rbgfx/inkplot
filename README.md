@@ -189,7 +189,27 @@ Grid lines, `hline`, and `annotate` belong to the left axis, so at least one mar
 
 ### Dates and annotations
 
-For dated data, configure the x axis with `type: :time`. `plot.annotate(x, y, "text")` places text at a data point; `hline` and `vline` can also carry labels.
+Points with `Date` or `Time` positions get a time axis. The dates in a CSV file are strings, which are drawn as categories, so configure the x axis with `type: :time`:
+
+```ruby
+require "csv"
+
+sales = CSV.parse(<<~DATA, headers: true)
+  date,revenue
+  2026-11-02,1290000
+  2026-11-05,1420000
+  2026-11-16,1380000
+DATA
+chart = Inkplot.plot(title: "Revenue") do |plot|
+  plot.x_axis(type: :time)
+  plot.line(sales, x: "date", y: "revenue")
+end
+chart.save("revenue.svg")
+```
+
+A string starts with the year, as in `2026-11-30`, `2026/11/30 14:05`, or `2026-11`. A time without a zone is in the zone of your computer.
+
+`plot.annotate(x, y, "text")` places text at a data point; `hline` and `vline` can also carry labels.
 
 ### Several charts in one image
 
