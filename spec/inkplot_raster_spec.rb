@@ -91,6 +91,20 @@ RSpec.describe "Inkplot PNG output" do
     expect(corner.map(&:last).minmax.reduce(:-)).to eq(corner.map(&:first).minmax.reduce(:-))
   end
 
+  it "keeps single peaks of a line with many points in each pixel column" do
+    skip "tessel and glyphic are not on the load path" unless raster_dependencies?
+
+    dense = Array.new(20_000, 0)
+    dense[7777] = 10
+    dense[12_345] = -5
+    bounds = [Inkplot.line(dense, color: "#FF0000"), Inkplot.line([0, 7776, 7777, 7778, 12_344, 12_345, 12_346, 19_999], [0, 0, 10, 0, 0, -5, 0, 0], color: "#FF0000")].map do |chart|
+      image = chart.to_image
+      image.bytes.unpack("N*").each_with_index.filter_map { |pixel, index| index.divmod(image.width) if pixel == 0xff0000ff }.minmax
+    end
+
+    expect(bounds.first).to eq(bounds.last)
+  end
+
   it "draws the caps of error bars on the edge of the plot whole" do
     skip "tessel and glyphic are not on the load path" unless raster_dependencies?
 

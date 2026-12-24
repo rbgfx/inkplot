@@ -84,7 +84,7 @@ module Inkplot
         when :line
           Raster::Stroker.draw(image, element, factor, clip)
         when :polygon
-          Raster::PathFiller.fill(image, element[:points].map { |point| point.map { |value| value * factor } }, color(element[:fill]),
+          Raster::PathFiller.fill(image, Raster.thin(element[:points].map { |point| point.map { |value| value * factor } }), color(element[:fill]),
                                   clip: scaled_clip(clip), opacity: element[:opacity] || 1)
         when :circle
           circle(image, element, factor)
@@ -273,6 +273,18 @@ module Inkplot
     end
 
     module Raster
+      module_function
+
+      # Points that follow each other inside one pixel column cover the same pixels as the first, highest, lowest, and last of them.
+      def thin(points)
+        points.chunk_while { |(first, _), (second, _)| first.floor == second.floor }.flat_map do |run|
+          next run if run.length < 5
+
+          heights = run.map(&:last)
+          [0, *heights.minmax.map { |height| heights.index(height) }, run.length - 1].uniq.sort.map { |index| run[index] }
+        end
+      end
+
       module PathFiller
         module_function
 
@@ -327,6 +339,7 @@ module Inkplot
           points = element[:points].map { |x, y| [x * factor, y * factor] }
           return if points.length < 2
 
+          points = Raster.thin(points) unless element[:dash]
           width = (element[:width] || 1) * factor
           color = PNG.send(:color, element[:stroke])
           segments = element[:dash] ? dashed(points, 5 * factor, 4 * factor) : points.each_cons(2).to_a
