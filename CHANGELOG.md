@@ -12,6 +12,7 @@
 - Read the columns named with `x:` and `y:` in the marks of `Inkplot.plot`, as in `plot.line(records, x: :date, y: :revenue)`. The marks ignored the names and drew the first two columns.
 - Raise an error that lists the columns when the data have no column with the name in `x:`, `y:`, or `size:`. The chart was empty.
 - Read dates and times from strings on an axis with `type: :time`, such as `2026-11-30`, `2026/11/30`, or `2026-11-30 14:05` from a CSV file. Such axes accepted only `Date` and `Time` objects.
+- Add `format: :thousands` and `format: :percent`, which write axis labels and heatmap values such as `1,200,000` and `42%`.
 - Show the date at midnight on a time axis that shows hours of several days. It repeated `00:00` and `12:00` without a day.
 - Draw the last label of a time axis whole, which was cut off at the right edge of the image, and leave out a month or year that begins before the data, which was drawn beside the plot.
 - Label a logarithmic axis whose values are close together, such as 30 to 48. It had no labels.

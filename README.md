@@ -45,12 +45,14 @@ svg = chart.to_svg
 
 The legend is beside the plot with `position: :top_right`, the default, or `:bottom_right`. It is drawn over the plot with `:top_left`, `:top`, `:bottom_left`, or `:bottom`. Charts with one labeled series have no legend.
 
-Pass a callable as `format:` to control tick labels. It receives the tick value: a number, a `Time`, or a category.
+Pass `format:` to control tick labels. `:thousands` writes 1200000 as 1,200,000, and `:percent` writes 0.42 as 42%. For other labels, pass a callable. It receives the tick value: a number, a `Time`, or a category.
 
 ```ruby
 chart = Inkplot.plot do |plot|
-  plot.y_axis(format: ->(value) { "#{(value * 100).round}%" })
-  plot.line(%w[Q1 Q2 Q3], [0.42, 0.55, 0.61])
+  plot.y_axis(label: "Revenue", format: ->(value) { "$#{value.round}k" })
+  plot.y2_axis(label: "Margin", format: :percent)
+  plot.bar(%w[Q1 Q2 Q3], [420, 550, 610])
+  plot.line(%w[Q1 Q2 Q3], [0.21, 0.24, 0.31], axis: :y2)
 end
 ```
 
@@ -168,7 +170,7 @@ chart = Inkplot.plot(width: 720, height: 200) do |plot|
 end
 ```
 
-`color:` sets the color of the highest value, and `format:` takes a callable for the text of the values. A missing value leaves its cell empty.
+`color:` sets the color of the highest value, and `format:` sets the text of the values, as for an axis. A missing value leaves its cell empty.
 
 ### Two y axes
 
@@ -202,6 +204,7 @@ sales = CSV.parse(<<~DATA, headers: true)
 DATA
 chart = Inkplot.plot(title: "Revenue") do |plot|
   plot.x_axis(type: :time)
+  plot.y_axis(format: :thousands)
   plot.line(sales, x: "date", y: "revenue")
 end
 chart.save("revenue.svg")

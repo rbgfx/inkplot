@@ -708,6 +708,23 @@ RSpec.describe Inkplot do
     expect { Inkplot.plot { |plot| plot.y_axis(format: "%d") } }.to raise_error(ArgumentError, /format/)
   end
 
+  it "formats thousands and percentages by name" do
+    label = Inkplot::Ticks.method(:thousands_label)
+    expect([0, 999, 1000.0, -1_234_567, 1234.5678, 0.0001, 2e18].map(&label)).to eq(%w[0 999 1,000 -1,234,567 1,234.5678 0.0001 2e+18])
+    expect([0.425, 1, -0.07, 12.5].map(&Inkplot::Ticks.method(:percent_label))).to eq(%w[42.5% 100% -7% 1,250%])
+
+    chart = Inkplot.plot do |plot|
+      plot.y_axis(format: :thousands)
+      plot.y2_axis(format: :percent)
+      plot.bar(%w[Q1 Q2], [1_200_000, 1_900_000])
+      plot.line(%w[Q1 Q2], [0.1, 0.3], axis: :y2)
+    end
+    expect(tick_labels(chart, "end")).to include("1,000,000")
+    expect(tick_labels(chart, "start", size: 11)).to include("20%")
+    expect(Inkplot.heatmap({ "a" => { "b" => 0.5 } }, format: :percent).to_svg).to include("50%")
+    expect { Inkplot.plot { |plot| plot.y_axis(format: :money) } }.to raise_error(ArgumentError, /:thousands, :percent/)
+  end
+
   it "draws marks with axis: :y2 on a second scale with its own ticks and label" do
     chart = Inkplot.plot do |plot|
       plot.y_axis(label: "Temperature", min: 0, max: 30)

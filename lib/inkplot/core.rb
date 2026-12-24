@@ -346,6 +346,12 @@ module Inkplot
 
       value.to_i == value ? value.to_i.to_s : format("%.8f", value).sub(/0+\z/, "").sub(/\.\z/, "")
     end
+
+    def thousands_label(value)
+      value.is_a?(Numeric) ? number_label(value).sub(/\d+/) { |digits| digits.gsub(/(?<=\d)(?=(?:\d{3})+\z)/, ",") } : value.to_s
+    end
+
+    def percent_label(value) = value.is_a?(Numeric) ? "#{thousands_label(value * 100)}%" : value.to_s
   end
 
   module Scales
@@ -705,20 +711,20 @@ module Inkplot
     def title(value) = @title_text = value.to_s
 
     def x_axis(label: nil, type: nil, scale: nil, min: nil, max: nil, order: nil, format: nil)
-      validate_format(format)
+      format = formatter(format)
       @x_label_text = label.to_s if label
       @x_options = { type:, scale:, min:, max:, order:, format: }.compact
     end
 
     def y_axis(label: nil, type: nil, scale: nil, min: nil, max: nil, order: nil, format: nil)
-      validate_format(format)
+      format = formatter(format)
       @y_label_text = label.to_s if label
       @y_options = { type:, scale:, min:, max:, order:, format: }.compact
     end
 
     # The axis on the right, for marks with `axis: :y2`.
     def y2_axis(label: nil, type: nil, scale: nil, min: nil, max: nil, order: nil, format: nil)
-      validate_format(format)
+      format = formatter(format)
       @y2_label_text = label.to_s if label
       @y2_options = { type:, scale:, min:, max:, order:, format: }.compact
     end
@@ -750,7 +756,7 @@ module Inkplot
     end
 
     def heatmap(data, x: nil, y: nil, value: nil, color: nil, format: nil)
-      validate_format(format)
+      format = formatter(format)
       add(:heatmap, Heatmap.points(data, x:, y:, value:), color:, format:)
     end
 
@@ -815,8 +821,11 @@ module Inkplot
       error ? Data.with_errors(result, data, error) : result
     end
 
-    def validate_format(format)
-      raise ArgumentError, "axis format must respond to call" unless format.nil? || format.respond_to?(:call)
+    def formatter(format)
+      return format if format.nil? || format.respond_to?(:call)
+      return Ticks.method(:"#{format}_label") if %i[thousands percent].include?(format)
+
+      raise ArgumentError, "format must be :thousands, :percent, or respond to call"
     end
   end
 

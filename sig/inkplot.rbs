@@ -9,9 +9,9 @@ module Inkplot
 
   class Builder
     def title: (String value) -> String
-    def x_axis: (?label: String?, ?type: Symbol?, ?scale: Symbol?, ?min: untyped, ?max: untyped, ?order: Array[untyped]?, ?format: (^(untyped) -> untyped)?) -> Hash[Symbol, untyped]
-    def y_axis: (?label: String?, ?type: Symbol?, ?scale: Symbol?, ?min: untyped, ?max: untyped, ?order: Array[untyped]?, ?format: (^(untyped) -> untyped)?) -> Hash[Symbol, untyped]
-    def y2_axis: (?label: String?, ?type: Symbol?, ?scale: Symbol?, ?min: untyped, ?max: untyped, ?order: Array[untyped]?, ?format: (^(untyped) -> untyped)?) -> Hash[Symbol, untyped]
+    def x_axis: (?label: String?, ?type: Symbol?, ?scale: Symbol?, ?min: untyped, ?max: untyped, ?order: Array[untyped]?, ?format: (Symbol | ^(untyped) -> untyped)?) -> Hash[Symbol, untyped]
+    def y_axis: (?label: String?, ?type: Symbol?, ?scale: Symbol?, ?min: untyped, ?max: untyped, ?order: Array[untyped]?, ?format: (Symbol | ^(untyped) -> untyped)?) -> Hash[Symbol, untyped]
+    def y2_axis: (?label: String?, ?type: Symbol?, ?scale: Symbol?, ?min: untyped, ?max: untyped, ?order: Array[untyped]?, ?format: (Symbol | ^(untyped) -> untyped)?) -> Hash[Symbol, untyped]
     def legend: (?position: Symbol) -> Hash[Symbol, Symbol]
     def line: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?error: error, ?dash: bool, ?gaps: Symbol, ?cap: Symbol, ?join: Symbol, ?axis: Symbol, **untyped options) -> Builder
     def scatter: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?size: untyped, ?radius: Numeric, ?error: error, ?axis: Symbol, **untyped options) -> Builder
@@ -19,7 +19,7 @@ module Inkplot
     def step: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?axis: Symbol, **untyped options) -> Builder
     def bar: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?horizontal: bool, ?stacked: bool, ?error: error, ?axis: Symbol, **untyped options) -> Builder
     def box: (untyped categories, ?untyped values, ?label: String?, ?color: String?, ?horizontal: bool, ?axis: Symbol) -> Builder
-    def heatmap: (untyped data, ?x: untyped, ?y: untyped, ?value: untyped, ?color: String?, ?format: (^(Float) -> untyped)?) -> Builder
+    def heatmap: (untyped data, ?x: untyped, ?y: untyped, ?value: untyped, ?color: String?, ?format: (Symbol | ^(Float) -> untyped)?) -> Builder
     def histogram: (Array[untyped] values, ?bins: Symbol | Integer | Array[Numeric], ?label: String?, ?color: String?, ?axis: Symbol) -> Builder
     def hline: (Numeric value, ?label: String?, ?color: String?, ?dash: bool) -> Array[Hash[Symbol, untyped]]
     def vline: (untyped value, ?label: String?, ?color: String?, ?dash: bool) -> Array[Hash[Symbol, untyped]]
@@ -49,7 +49,7 @@ module Inkplot
   def self.area: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?stacked: bool, ?color: untyped, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
   def self.bar: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?error: error, ?horizontal: bool, ?stacked: bool, ?color: untyped, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
   def self.box: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?horizontal: bool, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
-  def self.heatmap: (untyped data, ?x: untyped, ?y: untyped, ?value: untyped, ?color: String?, ?format: (^(Float) -> untyped)?, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
+  def self.heatmap: (untyped data, ?x: untyped, ?y: untyped, ?value: untyped, ?color: String?, ?format: (Symbol | ^(Float) -> untyped)?, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
   def self.histogram: (Array[untyped] data, ?bins: Symbol | Integer | Array[Numeric], ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
   def self.grid: (Array[Chart] charts, ?columns: Integer, ?title: String?) -> Grid
   def self.sparkline: (Array[untyped] values) -> String
