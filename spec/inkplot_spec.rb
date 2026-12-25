@@ -284,7 +284,8 @@ RSpec.describe Inkplot do
     expect { Inkplot.plot { |plot| plot.line([1], [2], color: "url(https://example.test)") } }.to raise_error(ArgumentError, /CSS color/)
     expect { Inkplot.line([1]).save("chart.jpg") }.to raise_error(ArgumentError, /\.svg or \.png/)
     expect { Inkplot.plot { |plot| plot.hline(Float::INFINITY) } }.to raise_error(ArgumentError, /finite and numeric/)
-    expect { Inkplot.plot { |plot| plot.line([1], [2], color: :azure) } }.to raise_error(ArgumentError, /CSS color/)
+    expect { Inkplot.plot { |plot| plot.line([1], [2], color: :azur) } }.to raise_error(ArgumentError, /CSS color/)
+    expect(Inkplot.line([1, 2], [2, 3], color: "SteelBlue").to_svg).to include('stroke="SteelBlue"')
     expect { Inkplot.line([1, 2], cap: :square) }.to raise_error(ArgumentError, /line cap/)
     expect { Inkplot.plot { |plot| plot.line([1, 2], [2, 3], width: 0) } }.to raise_error(ArgumentError, /line width/)
   end

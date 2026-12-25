@@ -6,13 +6,6 @@ module Inkplot
       # ponytail: 2x supersampling limits edge coverage accuracy; raise this or add exact area integration if visual tests show artifacts.
       ANTIALIAS = 2
       TILE = 16
-      COLORS = {
-        "red" => "#FF0000", "blue" => "#0000FF", "green" => "#008000", "black" => "#000000", "white" => "#FFFFFF",
-        "orange" => "#FFA500", "gray" => "#808080", "grey" => "#808080", "purple" => "#800080", "yellow" => "#FFFF00",
-        "cyan" => "#00FFFF", "magenta" => "#FF00FF", "pink" => "#FFC0CB", "brown" => "#A52A2A", "navy" => "#000080",
-        "teal" => "#008080", "lime" => "#00FF00", "maroon" => "#800000", "olive" => "#808000", "silver" => "#C0C0C0",
-        "aqua" => "#00FFFF", "fuchsia" => "#FF00FF", "rebeccapurple" => "#663399", "transparent" => "#00000000"
-      }.freeze
 
       module_function
 
@@ -66,7 +59,7 @@ module Inkplot
 
       def color(value)
         text = value.to_s
-        text = COLORS.fetch(text.downcase, text)
+        text = Theme::NAMED_COLORS.fetch(text.downcase, text)
         hex = text.delete_prefix("#")
         hex = hex.chars.flat_map { |digit| [digit, digit] }.join if [3, 4].include?(hex.length)
         raise ArgumentError, "unsupported PNG color: #{value}" unless [6, 8].include?(hex.length) && hex.match?(/\A[\da-fA-F]+\z/)
