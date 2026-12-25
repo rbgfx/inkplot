@@ -14,7 +14,7 @@ module Inkplot
     def y2_axis: (?label: String?, ?type: Symbol?, ?scale: Symbol?, ?min: untyped, ?max: untyped, ?order: Array[untyped]?, ?format: (Symbol | ^(untyped) -> untyped)?) -> Hash[Symbol, untyped]
     def legend: (?position: Symbol) -> Hash[Symbol, Symbol]
     def line: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?error: error, ?dash: bool, ?gaps: Symbol, ?cap: Symbol, ?join: Symbol, ?axis: Symbol, **untyped options) -> Builder
-    def scatter: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?size: untyped, ?radius: Numeric, ?opacity: Numeric, ?error: error, ?axis: Symbol, **untyped options) -> Builder
+    def scatter: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?size: untyped, ?radius: Numeric, ?opacity: Numeric, ?trend: bool, ?error: error, ?axis: Symbol, **untyped options) -> Builder
     def area: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?stacked: bool, ?axis: Symbol, **untyped options) -> Builder
     def band: (untyped data, ?untyped lows, ?untyped highs, ?x: untyped, ?low: untyped, ?high: untyped, ?label: String?, ?color: String?, ?axis: Symbol, **untyped options) -> Builder
     def step: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?axis: Symbol, **untyped options) -> Builder
@@ -46,7 +46,7 @@ module Inkplot
   def self.config: () -> Config
   def self.plot: (?width: Integer, ?height: Integer, ?theme: Symbol, **untyped options) { (Builder) -> void } -> Chart
   def self.line: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?error: error, ?color: untyped, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
-  def self.scatter: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?size: untyped, ?radius: Numeric, ?opacity: Numeric, ?error: error, ?color: untyped, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
+  def self.scatter: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?size: untyped, ?radius: Numeric, ?opacity: Numeric, ?trend: bool, ?error: error, ?color: untyped, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
   def self.area: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?stacked: bool, ?color: untyped, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
   def self.bar: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?error: error, ?horizontal: bool, ?stacked: bool, ?color: untyped, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
   def self.box: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?horizontal: bool, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart

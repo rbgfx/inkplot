@@ -725,7 +725,7 @@ module Inkplot
 
   class Builder
     LINE_OPTIONS = %i[dash gaps cap join width].freeze
-    MARK_OPTIONS = { line: LINE_OPTIONS, step: LINE_OPTIONS, scatter: %i[radius opacity], area: %i[stacked], band: [], bar: %i[horizontal stacked show_values],
+    MARK_OPTIONS = { line: LINE_OPTIONS, step: LINE_OPTIONS, scatter: %i[radius opacity trend], area: %i[stacked], band: [], bar: %i[horizontal stacked show_values],
                      box: %i[horizontal], heatmap: %i[format], histogram: [] }.transform_values { |names| [*names, :axis].freeze }.freeze
     private_constant :LINE_OPTIONS, :MARK_OPTIONS
 
@@ -777,8 +777,8 @@ module Inkplot
       add(:line, points(data, values, x:, y:, error:), label:, color:, dash:, gaps:, cap:, join:, **)
     end
 
-    def scatter(data, values = nil, x: nil, y: nil, label: nil, color: nil, size: nil, radius: 4, opacity: 1, error: nil, **)
-      add(:scatter, points(data, values, x:, y:, size:, error:), label:, color:, radius:, opacity:, **)
+    def scatter(data, values = nil, x: nil, y: nil, label: nil, color: nil, size: nil, radius: 4, opacity: 1, trend: false, error: nil, **)
+      add(:scatter, points(data, values, x:, y:, size:, error:), label:, color:, radius:, opacity:, trend:, **)
     end
 
     def area(data, values = nil, x: nil, y: nil, label: nil, color: nil, stacked: false, **)
@@ -1372,6 +1372,12 @@ module Inkplot
             marks << { type: :circle, class: "series-point", series_index: index, cx: px, cy: py, r: radius, fill: color, **border, stroke_width: [radius / 4.0, 1].min,
                        title: Tooltip.point(point, item.label, separator: ", ") }
           end
+          if item.options[:trend]
+            raise ArgumentError, "a trend line needs numbers or dates on the x axis" if x_scale.is_a?(Scales::Band)
+
+            line = trend_line(valid, item.label)
+            marks << { type: :line, class: "trend-line", series_index: index, stroke: color, width: 2, **line } if line
+          end
         end
       end
 
@@ -1577,6 +1583,18 @@ module Inkplot
         lowest, highest = column.each_index.minmax_by { |index| column[index][1] }
         column.values_at(*[0, lowest, highest, -1 % column.length].uniq.sort)
       end
+    end
+
+    # The line with the smallest squared distances. Fitting places on the chart makes it straight on logarithmic axes too.
+    def trend_line(points, label)
+      xs, ys = [0, 1].map { |side| points.map { |point| point[side] } }
+      mean_x, mean_y = [xs, ys].map { |values| values.sum / [values.length, 1].max }
+      spread_x, spread_y = [[xs, mean_x], [ys, mean_y]].map { |values, mean| values.sum { |value| (value - mean)**2 } }
+      return unless spread_x.positive?
+
+      shared = xs.zip(ys).sum { |x, y| (x - mean_x) * (y - mean_y) }
+      fit = " (R² #{((shared**2) / (spread_x * spread_y)).round(2)})" if spread_y.positive?
+      { points: xs.minmax.map { |x| [x, mean_y + ((x - mean_x) * shared / spread_x)] }, title: [label, "Trend#{fit}"].compact.join("\n") }
     end
 
     # A line needs two points, so a point between gaps is drawn as a dot.
