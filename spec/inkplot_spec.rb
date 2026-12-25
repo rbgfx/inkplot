@@ -366,6 +366,26 @@ RSpec.describe Inkplot do
     )
   end
 
+  it "fills bands in the color of the next mark and breaks them at missing values" do
+    records = [{ day: 1, min: 2, max: 8 }, { day: 2, min: 7, max: 3 }, { day: 3, min: nil, max: 9 }, { day: 4, min: 1, max: 20 }]
+    chart = Inkplot.plot do |plot|
+      plot.line([1, 4], [5, 5])
+      plot.band(records, x: :day, low: :min, high: :max)
+      plot.line([1, 4], [6, 6])
+    end
+    marks = Inkplot::SceneBuilder.call(chart, width: 640, height: 360).marks
+    lone, band = marks.select { |mark| mark[:class].end_with?("band") }.sort_by { |mark| mark[:class] }
+
+    expect([band[:fill], lone[:stroke]].uniq).to eq([marks.last[:stroke]])
+    expect(band[:points].map(&:first)).to eq(band[:points].map(&:first).then { |xs| xs.first(2) + xs.first(2).reverse })
+    expect([band[:points].length, lone[:points].length]).to eq([4, 2])
+    top, bottom = band[:points].values_at(1, 2).map(&:last)
+    expect(top).to be < bottom
+    expect(Inkplot.plot { |plot| plot.band([1, 2], [0, 40], [50, 60]) }.to_image.width).to eq(640)
+    expect { Inkplot.plot { |plot| plot.band([1, 2], [0, 40]) } }.to raise_error(ArgumentError, /low and high/)
+    expect { Inkplot.plot { |plot| plot.band(records, x: :day, low: :min, high: :top) } }.to raise_error(ArgumentError, /no column :top/)
+  end
+
   it "makes room for the sum of stacked areas" do
     areas = Inkplot.plot { |plot| 3.times { plot.area([1, 2], [30, 40], stacked: true) } }
 
@@ -389,7 +409,7 @@ RSpec.describe Inkplot do
     require_relative "../examples/gallery"
 
     charts = InkplotGallery.charts
-    expect(charts.length).to eq(25)
+    expect(charts.length).to eq(26)
     expect(charts.map { |_, chart| REXML::Document.new(chart.to_svg).root.name }.uniq).to eq(["svg"])
     charts.each do |name, chart|
       expect(File.read(File.join(__dir__, "../examples/gallery/#{name}.svg"))).to eq(chart.to_svg)

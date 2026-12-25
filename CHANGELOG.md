@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Add `plot.band`, which fills the space between a low and a high value at each position, such as the uncertainty around a line.
 - Render PNG lines and areas faster when many points share a pixel column. A line through 50,000 random values takes about a seventh of the time. Such lines lose a few stray pixels at their edges, and lines with fewer points do not change.
 - Show the values of SVG marks in a tooltip when a browser displays the chart. Files with thousands of scatter points become about 40% larger.
 - Stack areas with `stacked: true` in `plot.area`, which ignored the option and drew the areas over each other.
