@@ -10,6 +10,7 @@
 - Add a second y axis on the right with `y2_axis`, for marks with `axis: :y2`.
 - Add `Inkplot.grid`, which arranges several charts in one SVG or PNG.
 - Read the columns named with `x:` and `y:` in the marks of `Inkplot.plot`, as in `plot.line(records, x: :date, y: :revenue)`. The marks ignored the names and drew the first two columns.
+- Place the text of `annotate` beside the dot at its position. The dot covered the first letter. Text that would leave the plot goes to the other side of its position, instead of being cut off.
 - Accept all CSS color names, such as `"steelblue"` and `"tomato"`. Only 24 of them worked.
 - Raise an error for an option that a mark or chart does not have, such as `lable:` or `radius:` for a line. Such options were ignored.
 - Raise an error that lists the columns when the data have no column with the name in `x:`, `y:`, or `size:`. The chart was empty.

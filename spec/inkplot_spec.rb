@@ -221,6 +221,27 @@ RSpec.describe Inkplot do
     expect(tick_labels(crowded, "end", size: 10).length).to be_between(10, 45)
   end
 
+  it "places an annotation beside the dot at its position" do
+    place = lambda do |x, y, anchor|
+      chart = Inkplot.plot do |plot|
+        plot.scatter([1, 2, 3], [1, 2, 3], radius: 6)
+        plot.annotate(x, y, "note", anchor:)
+      end
+      document = REXML::Document.new(chart.to_svg)
+      dot = REXML::XPath.match(document, "//*[@class='series-point']")[x.floor - 1]
+      text = REXML::XPath.match(document, "//*[local-name()='text']").find { |node| node.text == "note" }
+      [text.attributes["text-anchor"], *%w[x y].map { |name| (text.attributes[name].to_f - dot.attributes["c#{name}"].to_f).round(1) }]
+    end
+
+    expect(place.call(2, 2, :start)).to eq(["start", 10, 4])
+    expect(place.call(2, 2, :end)).to eq(["end", -10, 4])
+    expect(place.call(2, 2, :middle)).to eq(["middle", 0, -10])
+    expect(place.call(2.5, 2, :start).last).to eq(0)
+    # Beside the last dot, in the top right corner, there is only room on the left, and none above.
+    expect(place.call(3, 3, :start)).to eq(["end", -10, 9])
+    expect(place.call(1, 1, :end).first(2)).to eq(["start", 10])
+  end
+
   it "shortens texts that do not fit into the chart" do
     long = "Documentation and translation of every published article and all of its supporting material"
     title = "#{long} for readers in all regions"
