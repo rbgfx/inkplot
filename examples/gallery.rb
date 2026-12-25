@@ -90,6 +90,11 @@ module InkplotGallery
         p.area((1..8).to_a, [30, 24, 21, 39, 31, 29, 41, 36], label: "Web", stacked: true)
         p.area((1..8).to_a, [44, 45, 42, 30, 46, 31, 43, 41], label: "API", stacked: true)
         p.area((1..8).to_a, [45, 27, 48, 12, 9, 22, 26, 31], label: "Jobs", stacked: true)
+      end],
+      ["26-band", Inkplot.plot(title: "Sales forecast") do |p|
+        p.band((6..12).to_a, [58, 56, 57, 59, 58, 61, 60], [58, 66, 73, 80, 87, 93, 100], label: "Likely range")
+        p.line((6..12).to_a, [58, 61, 65, 69, 72, 77, 80], dash: true, label: "Forecast")
+        p.line((1..6).to_a, [31, 38, 36, 45, 52, 58], label: "Sales")
       end]
     ]
   end

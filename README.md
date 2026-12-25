@@ -130,6 +130,24 @@ runs = [
 Inkplot.bar(runs, x: :parser, y: :mbs, error: :sd, y_label: "MB/s").save("throughput.svg")
 ```
 
+### Bands
+
+`band` fills the space between two values at each position, such as the uncertainty around a line or the lowest and highest temperature of a day. It has the color of the mark after it, unless you pass `color:`. Pass three arrays, or records with the keys of the values:
+
+```ruby
+days = [
+  { day: 1, low: 11.2, mean: 15.0, high: 19.8 },
+  { day: 2, low: 12.9, mean: 17.1, high: 22.4 },
+  { day: 3, low: 9.7, mean: 13.2, high: 16.0 }
+]
+Inkplot.plot(title: "Temperature") do |plot|
+  plot.band(days, x: :day, low: :low, high: :high)
+  plot.line(days, x: :day, y: :mean)
+end.save("temperature.svg")
+```
+
+The band breaks where one of the values is missing.
+
 ### Box plots
 
 `box` summarizes a list of values for each category. The box holds the middle half of the values with a line at the median. The whiskers end at the last value within 1.5 box heights, and values beyond them are drawn as dots:
@@ -228,7 +246,7 @@ report.save("report.png", scale: 2)
 
 Each chart keeps its theme. A column is as wide as its widest chart, and a row as high as its highest one, so the charts line up. Pass `width:` and `height:` to `save` or `to_svg` to fit the whole grid into another size.
 
-The [gallery](examples/gallery/README.md) contains 25 runnable examples. Regenerate its SVG previews with:
+The [gallery](examples/gallery/README.md) contains 26 runnable examples. Regenerate its SVG previews with:
 
 ```sh
 ruby examples/gallery.rb

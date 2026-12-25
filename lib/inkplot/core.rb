@@ -710,7 +710,7 @@ module Inkplot
 
   class Builder
     LINE_OPTIONS = %i[dash gaps cap join width].freeze
-    MARK_OPTIONS = { line: LINE_OPTIONS, step: LINE_OPTIONS, scatter: %i[radius], area: %i[stacked], bar: %i[horizontal stacked],
+    MARK_OPTIONS = { line: LINE_OPTIONS, step: LINE_OPTIONS, scatter: %i[radius], area: %i[stacked], band: [], bar: %i[horizontal stacked],
                      box: %i[horizontal], heatmap: %i[format], histogram: [] }.transform_values { |names| [*names, :axis].freeze }.freeze
     private_constant :LINE_OPTIONS, :MARK_OPTIONS
 
@@ -768,6 +768,18 @@ module Inkplot
 
     def area(data, values = nil, x: nil, y: nil, label: nil, color: nil, stacked: false, **)
       add(:area, Data.points(data, values, x:, y:), label:, color:, stacked:, **)
+    end
+
+    # Fills the space between two values at each position, such as the uncertainty around a line.
+    def band(data, lows = nil, highs = nil, x: nil, low: nil, high: nil, label: nil, color: nil, **)
+      raise ArgumentError, "a band needs its low and high values, as arrays or as the record keys low: and high:" unless (lows && highs) || (low && high)
+
+      edges = lows ? [lows, highs].map { |values| Data.points(data, values) } : [low, high].map { |key| Data.points(data, x:, y: key) }
+      points = edges.transpose.map do |pair|
+        ends = pair.map { |point| point[:y] }
+        ends.all? ? { x: pair.first[:x], low: ends.min, high: ends.max } : { x: pair.first[:x] }
+      end
+      add(:band, points, label:, color:, **)
     end
 
     def step(data, values = nil, x: nil, y: nil, label: nil, color: nil, **)
@@ -1088,9 +1100,10 @@ module Inkplot
       bottom += 20 if builder.x_label_text
       left += 18 if builder.y_label_text
       top = builder.title_text ? 40 : 18
-      legend_items = series.each_with_index.filter_map { |item, index| [item.label, item.color || Theme.series_color(index, builder.theme)] if item.label }
+      series_colors = series_colors(series, builder.theme)
+      legend_items = series.each_with_index.filter_map { |item, index| [item.label, series_colors[index], item.type] if item.label }
       legend_items.uniq!(&:first)
-      legend_width = legend_items.map { |label, _| TextMetrics.width(label, 11) }.max.to_f.ceil + 30
+      legend_width = legend_items.map { |label, *| TextMetrics.width(label, 11) }.max.to_f.ceil + 30
       show_legend = legend_items.length > 1 || (legend_items.length == 1 && builder.legend_options[:show_single])
       legend_beside = show_legend && !LEGENDS_OVER_PLOT.include?(builder.legend_options[:position])
       right = legend_beside ? legend_width + 18 : 18
@@ -1176,8 +1189,21 @@ module Inkplot
       negative_stack = Hash.new(0.0)
       series.each_with_index do |item, index; y_scale|
         y_scale = y_scales.fetch(item.options[:axis])
-        color = item.color || Theme.series_color(index, builder.theme)
+        color = series_colors[index]
         points = item.points
+        if item.type == :band
+          edges = points.map { |point| [x_scale.map(point[:x]), *point.values_at(:low, :high).map { |value| value && y_scale.map(value) }] }
+          drawable_segments(edges.map { |edge| edge if edge.all? }, false).each do |segment|
+            lower, upper = [1, 2].map { |side| segment.map { |edge| [edge[0], edge[side]] } }
+            common = { series_index: index, points: upper + lower.reverse, title: item.label }
+            marks << if segment.one?
+                       { type: :line, class: "lone-band", stroke: color, width: 2, **common }
+                     else
+                       { type: :polygon, class: "mark-band", fill: color, opacity: 0.22, **common }
+                     end
+          end
+          next
+        end
         if item.type == :histogram
           points.each do |point|
             x0 = x_scale.map(point[:x0])
@@ -1334,9 +1360,13 @@ module Inkplot
       if show_legend
         x, y = legend_position(builder.legend_options[:position], clip, legend_items.length, legend_width)
         x += y2_room if y2_scale && legend_beside
-        legend_items.each_with_index do |(label, color), index|
+        legend_items.each_with_index do |(label, color, type), index|
           current_y = y + (index * 18)
-          elements << { type: :line, points: [[x, current_y - 4], [x + 16, current_y - 4]], stroke: color, width: 2 }
+          elements << if type == :band
+                        { type: :polygon, points: [[x, current_y - 9], [x + 16, current_y - 9], [x + 16, current_y + 1], [x, current_y + 1]], fill: color, opacity: 0.22 }
+                      else
+                        { type: :line, points: [[x, current_y - 4], [x + 16, current_y - 4]], stroke: color, width: 2 }
+                      end
           elements << { type: :text, x: x + 22, y: current_y, text: label, fill: colors[:foreground], anchor: :start, size: 11 }
         end
       end
@@ -1375,6 +1405,20 @@ module Inkplot
     end
 
     def banded?(item) = %i[bar box].include?(item.type)
+
+    # A band has the color of the next mark, usually the line that it belongs to.
+    def series_colors(series, theme)
+      others = 0
+      colors = series.map do |item|
+        color = item.color || Theme.series_color(others, theme)
+        others += 1 unless item.type == :band
+        color
+      end
+      series.each_index.map do |index|
+        owner = (index...series.length).find { |later| series[later].type != :band } if series[index].type == :band && !series[index].color
+        colors[owner || index]
+      end
+    end
 
     def plotted_values(series)
       points = series.flat_map(&:points)
