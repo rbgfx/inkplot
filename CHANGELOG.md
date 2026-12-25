@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.7.0] - 2026-12-25
 
 - Write lines and areas with many points to much smaller files. The SVG file of a line with 200,000 points has 0.13 MB instead of 3.1 MB, and takes about 40% less time. The chart looks the same, because only points within the same quarter of a pixel are left out.
 
