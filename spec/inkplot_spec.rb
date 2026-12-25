@@ -965,4 +965,23 @@ RSpec.describe Inkplot do
 
     expect(ids.uniq.length).to eq(2)
   end
+
+  it "draws long series with fewer points and keeps their peaks" do
+    values = Array.new(100_000) { |index| Math.sin(index / 5000.0) }
+    values[43_210] = 9
+    values[77_777] = -9
+    x = (0...values.length).to_a
+    numbers = ->(chart, name) { chart.to_svg[/<path class="#{name}" d="([^"]*)"/, 1].scan(/[\d.]+ [\d.]+/).map { |pair| pair.split.map(&:to_f) } }
+
+    line = numbers.call(Inkplot.line(x, values), "mark-line")
+    every = numbers.call(Inkplot.plot { |plot| plot.line(x, values, dash: true) }, "mark-line")
+    expect(every.length).to eq(values.length)
+    expect(line.length).to be < 12_000
+    expect([line.first, line.last, line.minmax_by(&:last)]).to eq([every.first, every.last, every.minmax_by(&:last)])
+    expect(line - every).to be_empty
+    expect(numbers.call(Inkplot.area(x, values), "mark-area").length).to be < 12_000
+
+    short = Array.new(500) { |index| index % 7 }
+    expect(numbers.call(Inkplot.line(short), "mark-line").length).to eq(500)
+  end
 end

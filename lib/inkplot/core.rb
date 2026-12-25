@@ -1375,6 +1375,8 @@ module Inkplot
         end
       end
 
+      marks.map! { |mark| mark[:points] && !mark[:dash] ? mark.merge(points: thin(mark[:points])) : mark }
+
       # Circles are not clipped, so points outside the plot are left out.
       marks.reject! { |mark| mark[:type] == :circle && !(mark[:cx].round(3).between?(clip[0], clip[2]) && mark[:cy].round(3).between?(clip[1], clip[3])) }
 
@@ -1565,6 +1567,16 @@ module Inkplot
        { type: :line, class: "box-outline", series_index:, points: outline, stroke: color, width: 1.5 },
        { type: :line, class: "box-median", series_index:, points: [place.call(left, median), place.call(right, median)], stroke: color, width: 3 },
        *outliers]
+    end
+
+    # Many points in the same quarter of a pixel look like a vertical line, so its ends stand for all of them.
+    def thin(points)
+      points.chunk_while { |a, b| (a[0] * 4).floor == (b[0] * 4).floor }.flat_map do |column|
+        next column if column.length <= 4
+
+        lowest, highest = column.each_index.minmax_by { |index| column[index][1] }
+        column.values_at(*[0, lowest, highest, -1 % column.length].uniq.sort)
+      end
     end
 
     # A line needs two points, so a point between gaps is drawn as a dot.
