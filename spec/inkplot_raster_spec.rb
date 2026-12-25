@@ -128,6 +128,7 @@ RSpec.describe "Inkplot PNG output" do
   end
 
   it "matches stable PNG snapshots for all gallery charts" do
+    require "glyphic"
     # Glyphic 0.2.0 and older draw lowercase letters as capitals.
     allow(Glyphic.default).to(receive(:glyph).and_wrap_original { |glyph, character| glyph.call(character.upcase) })
     require_relative "../examples/gallery"

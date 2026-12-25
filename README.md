@@ -212,7 +212,7 @@ chart.save("revenue.svg")
 
 A string starts with the year, as in `2026-11-30`, `2026/11/30 14:05`, or `2026-11`. A time without a zone is in the zone of your computer.
 
-`plot.annotate(x, y, "text")` places text at a data point; `hline` and `vline` can also carry labels.
+`plot.annotate(x, y, "text")` places text at a data point, beside its dot if there is one; `hline` and `vline` can also carry labels.
 
 ### Several charts in one image
 

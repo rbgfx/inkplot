@@ -1327,7 +1327,7 @@ module Inkplot
         when :text
           x = x_scale.map(note[:x])
           y = y_scale.map(note[:y])
-          marks << { type: :text, x:, y:, text: note[:text], fill: color, anchor: note[:anchor], size: 11 } if x && y
+          marks << annotation(note, x, y, marks, clip).merge(fill: color) if x && y
         end
       end
 
@@ -1379,6 +1379,28 @@ module Inkplot
     def plotted_values(series)
       points = series.flat_map(&:points)
       points.map { |point| point[:y] } + points.select { |point| point[:low] }.flat_map { |point| [point[:low], point[:high], *point[:outliers]] }
+    end
+
+    # Places the text beside a dot at its position, which would cover it, and on the other side where it would leave the plot.
+    def annotation(note, x, y, marks, clip)
+      side = { start: 1, middle: 0, end: -1 }.fetch(note[:anchor])
+      if x.between?(clip[0], clip[2]) && y.between?(clip[1], clip[3])
+        dots = marks.select { |mark| mark[:type] == :circle && (mark[:cx] - x).abs < 0.5 && (mark[:cy] - y).abs < 0.5 }
+        gap = dots.empty? ? 0 : dots.map { |dot| dot[:r] }.max + 4
+        width = TextMetrics.width(note[:text], 11)
+        start = ->(direction) { x + (direction * gap) + ((direction - 1) / 2.0 * width) }
+        fits = ->(direction) { start.call(direction) >= clip[0] && start.call(direction) + width <= clip[2] }
+        side = -side if !fits.call(side) && fits.call(-side)
+        if side.zero?
+          y = y - gap - 9 < clip[1] ? y + gap + 9 : y - gap
+        elsif gap.positive?
+          y += 4
+        end
+        left = start.call(side)
+        x += (side * gap) + left.clamp(clip[0], [clip[2] - width, clip[0]].max) - left
+        y = y.clamp(clip[1] + 9, clip[3] - 3)
+      end
+      { type: :text, x:, y:, text: note[:text], anchor: { 1 => :start, 0 => :middle, -1 => :end }.fetch(side), size: 11 }
     end
 
     def error_bar(point, position, cap, scale, horizontal, **)
