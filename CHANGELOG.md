@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.0] - 2026-12-25
 
 - Add `plot.band`, which fills the space between a low and a high value at each position, such as the uncertainty around a line.
 - Write the values on bars with `show_values: true`, in the format of the axis.
