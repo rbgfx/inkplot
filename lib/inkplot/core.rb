@@ -351,6 +351,15 @@ module Inkplot
       value.is_a?(Numeric) ? number_label(value).sub(/\d+/) { |digits| digits.gsub(/(?<=\d)(?=(?:\d{3})+\z)/, ",") } : value.to_s
     end
 
+    # Writes 1250000 as 1.25M. A number that rounds up to 1000 of its unit gets the next unit.
+    def compact_label(value)
+      return value.to_s unless value.is_a?(Numeric)
+      return number_label(value) if value.abs < 1000
+
+      power = (1..4).find { |candidate| (value / (1000.0**candidate)).round(3).abs < 1000 } || 4
+      "#{number_label((value / (1000.0**power)).round(3))}#{%w[k M B T][power - 1]}"
+    end
+
     def percent_label(value) = value.is_a?(Numeric) ? "#{thousands_label(value * 100)}%" : value.to_s
   end
 
@@ -716,7 +725,7 @@ module Inkplot
 
   class Builder
     LINE_OPTIONS = %i[dash gaps cap join width].freeze
-    MARK_OPTIONS = { line: LINE_OPTIONS, step: LINE_OPTIONS, scatter: %i[radius], area: %i[stacked], band: [], bar: %i[horizontal stacked show_values],
+    MARK_OPTIONS = { line: LINE_OPTIONS, step: LINE_OPTIONS, scatter: %i[radius opacity], area: %i[stacked], band: [], bar: %i[horizontal stacked show_values],
                      box: %i[horizontal], heatmap: %i[format], histogram: [] }.transform_values { |names| [*names, :axis].freeze }.freeze
     private_constant :LINE_OPTIONS, :MARK_OPTIONS
 
@@ -768,8 +777,8 @@ module Inkplot
       add(:line, points(data, values, x:, y:, error:), label:, color:, dash:, gaps:, cap:, join:, **)
     end
 
-    def scatter(data, values = nil, x: nil, y: nil, label: nil, color: nil, size: nil, radius: 4, error: nil, **)
-      add(:scatter, points(data, values, x:, y:, size:, error:), label:, color:, radius:, **)
+    def scatter(data, values = nil, x: nil, y: nil, label: nil, color: nil, size: nil, radius: 4, opacity: 1, error: nil, **)
+      add(:scatter, points(data, values, x:, y:, size:, error:), label:, color:, radius:, opacity:, **)
     end
 
     def area(data, values = nil, x: nil, y: nil, label: nil, color: nil, stacked: false, **)
@@ -856,6 +865,9 @@ module Inkplot
       if type == :scatter
         options[:radius] = Data.number(options[:radius] || 4)
         raise ArgumentError, "point radius must be finite and positive" unless options[:radius]&.positive?
+
+        options[:opacity] = Data.number(options[:opacity] || 1)
+        raise ArgumentError, "point opacity must be above 0 and at most 1" unless options[:opacity]&.positive? && options[:opacity] <= 1
       end
 
       @series << Series.new(type:, points:, label: label&.to_s, color: Theme.validate_color(color), options:)
@@ -871,9 +883,9 @@ module Inkplot
 
     def formatter(format)
       return format if format.nil? || format.respond_to?(:call)
-      return Ticks.method(:"#{format}_label") if %i[thousands percent].include?(format)
+      return Ticks.method(:"#{format}_label") if %i[thousands percent compact].include?(format)
 
-      raise ArgumentError, "format must be :thousands, :percent, or respond to call"
+      raise ArgumentError, "format must be :thousands, :percent, :compact, or respond to call"
     end
   end
 
@@ -1351,10 +1363,13 @@ module Inkplot
         when :scatter
           valid = drawable.compact
           range = valid.filter_map { |_, _, point| point[:size] }.minmax
+          # The border of a point would cover the translucent points below it.
+          opacity = item.options[:opacity]
+          border = opacity < 1 ? { opacity: } : { stroke: colors[:background] }
           valid.each do |px, py, point|
             radius = item.options[:radius]
             radius += (point[:size] - range[0]) / (range[1] - range[0]) * 5 if point[:size] && range && range[1] > range[0]
-            marks << { type: :circle, class: "series-point", series_index: index, cx: px, cy: py, r: radius, fill: color, stroke: colors[:background], stroke_width: [radius / 4.0, 1].min,
+            marks << { type: :circle, class: "series-point", series_index: index, cx: px, cy: py, r: radius, fill: color, **border, stroke_width: [radius / 4.0, 1].min,
                        title: Tooltip.point(point, item.label, separator: ", ") }
           end
         end

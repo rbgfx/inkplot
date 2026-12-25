@@ -24,7 +24,7 @@ module Inkplot
         seen = {}
         clip = scene.clip.map { |coordinate| coordinate * factor }
         scene.marks.each do |mark|
-          if mark[:type] == :circle
+          if mark[:type] == :circle && !mark[:opacity]
             key = [mark[:series_index], mark[:cx].floor, mark[:cy].floor, mark[:r]]
             next if seen[key]
 
@@ -114,6 +114,7 @@ module Inkplot
         cy = element[:cy] * factor
         radius = element[:r] * factor
         pixels = color(element[:fill])
+        pixels = [*pixels.first(3), (pixels[3] * element[:opacity]).round] if element[:opacity]
         border = color(element[:stroke]) if element[:stroke] && element[:stroke_width].to_f.positive?
         if border
           stroke_radius = element[:stroke_width] * factor / 2

@@ -809,6 +809,28 @@ RSpec.describe Inkplot do
     expect { Inkplot.plot { |plot| plot.y_axis(format: "%d") } }.to raise_error(ArgumentError, /format/)
   end
 
+  it "writes large numbers short with format: :compact" do
+    values = [0, 0.25, 999.5, 1000, 999_950, 999_999.9, 1_234_567, -4_000_000_000, 2.5e12, 1e15, "Q1"]
+    expect(values.map(&Inkplot::Ticks.method(:compact_label))).to eq(%w[0 0.25 999.5 1k 999.95k 1M 1.235M -4B 2.5T 1000T Q1])
+
+    chart = Inkplot.plot { |plot| plot.y_axis(format: :compact).then { plot.bar(%w[a b], [1.2e9, 4e9]) } }
+    expect(tick_labels(chart, "end")).to eq(%w[0 1B 2B 3B 4B])
+  end
+
+  it "draws translucent points that add up where they overlap" do
+    points = [[0, 1.5, 2.5, 2.5, 4], [0, 1.5, 2.5, 2.5, 4]]
+    chart = Inkplot.scatter(*points, radius: 6, opacity: 0.5, color: "#000000", width: 200, height: 160)
+    circles = REXML::Document.new(chart.to_svg).get_elements("//circle")
+    image = chart.to_image
+    one, two = circles.values_at(1, 2).map { |circle| image[circle.attributes["cx"].to_i, circle.attributes["cy"].to_i][0] }
+
+    expect(circles.map { |circle| %w[fill-opacity stroke].map { |name| circle.attributes[name] } }).to eq([["0.5", "none"]] * 5)
+    expect(one).to be_within(15).of(127)
+    expect(two).to be_within(10).of(64)
+    expect(Inkplot.scatter(*points).to_svg).not_to include("fill-opacity")
+    [0, 1.5, -1, "x"].each { |opacity| expect { Inkplot.scatter(*points, opacity: opacity) }.to raise_error(ArgumentError, /point opacity/) }
+  end
+
   it "formats thousands and percentages by name" do
     label = Inkplot::Ticks.method(:thousands_label)
     expect([0, 999, 1000.0, -1_234_567, 1234.5678, 0.0001, 2e18].map(&label)).to eq(%w[0 999 1,000 -1,234,567 1,234.5678 0.0001 2e+18])

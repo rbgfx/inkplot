@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Show where thousands of points crowd with `scatter(..., opacity: 0.2)`, which draws them translucent.
+- Write large numbers short with `format: :compact`, as in 1.2k, 3.4M, and 4B.
 - Describe a chart in one line at a prompt, as in `#<Inkplot::Chart 640x400>`, without its data.
 
 ## [0.5.0] - 2026-12-25

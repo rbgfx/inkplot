@@ -80,7 +80,8 @@ module Inkplot
           d = "M #{n(points[0][0])} #{n(points[0][1])} #{commands} Z"
           %(<path class="#{attr(element[:class] || 'mark-area')}" d="#{d}" fill="#{attr(element[:fill])}" fill-opacity="#{n(element[:opacity] || 1)}"/>)
         when :circle
-          %(<circle class="#{attr(element[:class] || 'mark-point')}" cx="#{n(element[:cx])}" cy="#{n(element[:cy])}" r="#{n(element[:r])}" fill="#{attr(element[:fill])}" stroke="#{attr(element[:stroke])}" stroke-width="#{n(element[:stroke_width] || 0)}"/>)
+          opacity = element[:opacity] ? %( fill-opacity="#{n(element[:opacity])}") : ""
+          %(<circle class="#{attr(element[:class] || 'mark-point')}" cx="#{n(element[:cx])}" cy="#{n(element[:cy])}" r="#{n(element[:r])}" fill="#{attr(element[:fill])}"#{opacity} stroke="#{attr(element[:stroke] || 'none')}" stroke-width="#{n(element[:stroke_width] || 0)}"/>)
         when :text
           text = escape(element[:text])
           rotate = element[:rotate] ? %( transform="rotate(#{n(element[:rotate])} #{n(element[:x])} #{n(element[:y])})") : ""

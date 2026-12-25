@@ -45,7 +45,7 @@ svg = chart.to_svg
 
 The legend is beside the plot with `position: :top_right`, the default, or `:bottom_right`. It is drawn over the plot with `:top_left`, `:top`, `:bottom_left`, or `:bottom`. Charts with one labeled series have no legend.
 
-Pass `format:` to control tick labels. `:thousands` writes 1200000 as 1,200,000, and `:percent` writes 0.42 as 42%. For other labels, pass a callable. It receives the tick value: a number, a `Time`, or a category.
+Pass `format:` to control tick labels. `:thousands` writes 1200000 as 1,200,000, `:compact` writes it as 1.2M, and `:percent` writes 0.42 as 42%. For other labels, pass a callable. It receives the tick value: a number, a `Time`, or a category.
 
 ```ruby
 chart = Inkplot.plot do |plot|
@@ -130,6 +130,12 @@ random = Random.new(1)
 sizes = Array.new(3000) { random.rand * 100 }
 times = sizes.map { |size| (size * 2) + (random.rand * 60) }
 Inkplot.scatter(sizes, times, radius: 1.5, x_label: "KB", y_label: "ms").save("requests.svg")
+```
+
+Where points still cover each other, `opacity:` shows how many there are, because places with more points become darker:
+
+```ruby
+Inkplot.scatter(sizes, times, radius: 3, opacity: 0.2).save("density.svg")
 ```
 
 ### Error bars
