@@ -792,6 +792,7 @@ module Inkplot
       raise ArgumentError, "unsupported chart mark: #{type}" unless MARK_OPTIONS.key?(type)
       raise ArgumentError, "a heatmap cannot share its chart with other marks" if @series.any? { |item| item.type == :heatmap } || (type == :heatmap && @series.any?)
       raise ArgumentError, "error bars need a line, scatter, or bar mark" if options[:error]
+
       unknown = options.keys - MARK_OPTIONS.fetch(type)
       raise ArgumentError, "#{type} has no option #{unknown.map(&:inspect).join(", ")}; it takes label, color, #{MARK_OPTIONS.fetch(type).join(", ")}" if unknown.any?
       raise ArgumentError, "error bars cannot be drawn on stacked bars" if options[:stacked] && points.any? { |point| point[:low] }
