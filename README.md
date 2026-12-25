@@ -138,6 +138,12 @@ Where points still cover each other, `opacity:` shows how many there are, becaus
 Inkplot.scatter(sizes, times, radius: 3, opacity: 0.2).save("density.svg")
 ```
 
+`trend: true` draws the straight line that fits the points best, one for each color. Its tooltip shows R², which is 1 when all points are on the line. On logarithmic axes, the line fits the logarithms of the values:
+
+```ruby
+Inkplot.scatter(sizes, times, radius: 1.5, opacity: 0.4, trend: true).save("trend.svg")
+```
+
 ### Error bars
 
 `line`, `scatter`, and `bar` take `error:`, the distance from each value to the ends of its error bar. Pass one number for all points, or an array with a number, a `[below, above]` pair, or `nil` for each point. With records, name a column:

@@ -831,6 +831,36 @@ RSpec.describe Inkplot do
     [0, 1.5, -1, "x"].each { |opacity| expect { Inkplot.scatter(*points, opacity: opacity) }.to raise_error(ArgumentError, /point opacity/) }
   end
 
+  it "draws the line that fits scatter points best" do
+    lines = lambda do |chart|
+      REXML::Document.new(chart.to_svg).elements.to_a("//*[@class='trend-line']")
+    end
+    rows = [[0, 1, "a"], [1, 3, "a"], [2, 5, "a"], [0, 0, "b"], [1, 3, "b"], [2, 0, "b"], [9, nil, "b"]].map { |x, y, kind| { x: x, y: y, kind: kind } }
+    chart = Inkplot.scatter(rows, x: :x, y: :y, color: :kind, trend: true)
+    expect(lines.call(chart).map { |line| line.to_s[%r{<title>(.*?)</title>}m, 1] }).to eq(["a\nTrend (R² 1.0)", "b\nTrend (R² 0.0)"])
+
+    ends = lambda do |plot, index|
+      Inkplot::SceneBuilder.call(plot, width: 640, height: 360).marks.select { |mark| mark[:class] == "trend-line" }.fetch(index)[:points].map { |x, y| [x.round(3), y.round(3)] }
+    end
+    reference = Inkplot.plot do |plot|
+      plot.scatter([0, 1, 2], [1, 3, 5])
+      plot.scatter([0, 2], [1, 1], trend: true)
+    end
+    expect(ends.call(Inkplot.scatter([0, 1, 2], [1, 3, 5], trend: true), 0)).to eq(
+      Inkplot::SceneBuilder.call(reference, width: 640, height: 360).marks.select { |mark| mark[:class] == "series-point" }.values_at(0, 2).map { |mark| [mark[:cx].round(3), mark[:cy].round(3)] }
+    )
+    expect(ends.call(reference, 0).map(&:last).uniq.length).to eq(1)
+
+    power = Inkplot.plot do |plot|
+      plot.x_axis(scale: :log)
+      plot.y_axis(scale: :log)
+      plot.scatter([1, 10, 100], [2, 200, 20_000], trend: true)
+    end
+    expect(power.to_svg).to include("Trend (R² 1.0)")
+    [[[3, 3], [1, 2]], [[1], [1]]].each { |values| expect(lines.call(Inkplot.scatter(*values, trend: true))).to be_empty }
+    expect { Inkplot.scatter(%w[a b], [1, 2], trend: true).to_svg }.to raise_error(ArgumentError, /numbers or dates/)
+  end
+
   it "formats thousands and percentages by name" do
     label = Inkplot::Ticks.method(:thousands_label)
     expect([0, 999, 1000.0, -1_234_567, 1234.5678, 0.0001, 2e18].map(&label)).to eq(%w[0 999 1,000 -1,234,567 1,234.5678 0.0001 2e+18])
