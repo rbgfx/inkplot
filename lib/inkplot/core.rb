@@ -887,6 +887,9 @@ module Inkplot
     def width = builder.width
     def height = builder.height
 
+    # The default output would hold all data.
+    def inspect = "#<#{self.class} #{width}x#{height}>"
+
     def to_svg(width: self.width, height: self.height)
       Renderers::SVG.render(SceneBuilder.call(self, width: width, height: height))
     end

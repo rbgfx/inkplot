@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Describe a chart in one line at a prompt, as in `#<Inkplot::Chart 640x400>`, without its data.
+
 ## [0.5.0] - 2026-12-25
 
 - Add `plot.band`, which fills the space between a low and a high value at each position, such as the uncertainty around a line.

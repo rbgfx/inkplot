@@ -13,6 +13,10 @@ RSpec.describe Inkplot do
     expect(described_class.sparkline([nil, Float::NAN])).to eq("")
   end
 
+  it "describes a chart without its data" do
+    expect(Inkplot.line([1, 3, 2], width: 320, height: 200).inspect).to eq("#<Inkplot::Chart 320x200>")
+  end
+
   it "exposes SVG notebook output and a lazy Inlay adapter" do
     chart = Inkplot.line([1, 3, 2])
     adapter = chart.to_inlay
