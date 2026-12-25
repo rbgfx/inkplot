@@ -107,6 +107,20 @@ Inkplot.area(requests, x: :day, y: :count, color: :service, stacked: true).save(
 
 In the builder, pass `stacked: true` to each `plot.bar` or `plot.area`. The first one is at the bottom. A stacked area without a value at some position counts as 0 there.
 
+### Values on bars
+
+Add `show_values: true` to `bar` to write its value at the end of each bar, in the `format:` of the axis:
+
+```ruby
+chart = Inkplot.plot(title: "Revenue") do |plot|
+  plot.y_axis(format: :thousands)
+  plot.bar(%w[Q1 Q2 Q3 Q4], [420_000, 550_000, 610_000, 580_000], show_values: true)
+end
+chart.save("values.svg")
+```
+
+In stacked bars, each part shows its own value, and parts that are too small for the text show none. When the bars of a series are too narrow for one of its values, that series shows none.
+
 ### Scatter points
 
 `size:` in `scatter` maps a number for each point, or a column of the records, to larger dots. `radius:` sets the smallest dot in pixels. The default is 4, and a smaller value keeps thousands of points apart:
@@ -246,7 +260,7 @@ report.save("report.png", scale: 2)
 
 Each chart keeps its theme. A column is as wide as its widest chart, and a row as high as its highest one, so the charts line up. Pass `width:` and `height:` to `save` or `to_svg` to fit the whole grid into another size.
 
-The [gallery](examples/gallery/README.md) contains 26 runnable examples. Regenerate its SVG previews with:
+The [gallery](examples/gallery/README.md) contains 27 runnable examples. Regenerate its SVG previews with:
 
 ```sh
 ruby examples/gallery.rb

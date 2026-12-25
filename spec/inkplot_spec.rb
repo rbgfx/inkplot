@@ -285,6 +285,55 @@ RSpec.describe Inkplot do
     expect(stacked.to_svg.scan("<rect ").length).to be >= 5
   end
 
+  describe "values on bars" do
+    def bar_values(**options)
+      chart = Inkplot.plot do |plot|
+        yield plot if block_given?
+        plot.bar(%w[A B C], options.delete(:values), show_values: true, **options)
+      end
+      scene = Inkplot::SceneBuilder.call(chart, width: 640, height: 360)
+      marks = scene.marks
+      [marks.select { |mark| mark[:class] == "bar-mark" }, marks.select { |mark| mark[:class] == "bar-value" }, scene.clip]
+    end
+
+    it "stand beyond the ends of the bars, inside the plot, in the format of the axis" do
+      bars, values, clip = bar_values(values: [1500, -500, 2000]) { |plot| plot.y_axis(format: :thousands) }
+
+      expect(values.map { |value| value[:text] }).to eq(%w[1,500 -500 2,000])
+      expect(values[0][:y]).to be_within(8).of(bars[0][:y])
+      expect(values[0][:y]).to be < bars[0][:y]
+      expect(values[1][:y]).to be > bars[1][:y] + bars[1][:height]
+      expect(values[2][:y] - 9).to be > clip[1]
+    end
+
+    it "stand beyond error bars and beside horizontal bars" do
+      bars, values = bar_values(values: [10, 20, 30], error: 4)
+      expect(bars[0][:y] - values[0][:y]).to be > bars[0][:height] * 0.4
+
+      bars, values, clip = bar_values(values: [10, -20, 30], horizontal: true)
+      expect(values.map { |value| value[:anchor] }).to eq(%i[start end start])
+      expect(values[0][:x]).to be > bars[0][:x] + bars[0][:width]
+      expect(values[1][:x]).to be < bars[1][:x]
+      expect(values[2][:x] + Inkplot::TextMetrics.width("30", 11)).to be < clip[2]
+    end
+
+    it "move into bars that reach the edge of the plot" do
+      bars, values, clip = bar_values(values: [10, 20, 90], color: "#000080") { |plot| plot.y_axis(max: 50) }
+
+      expect(values[2][:y]).to be_between(clip[1], clip[1] + 20)
+      expect([values[0][:fill], values[2][:fill]]).to eq(["#20242B", "#FFFFFF"])
+      expect(bars.length).to eq(3)
+    end
+
+    it "stand in the parts of stacked bars and are left out where they do not fit" do
+      bars, values = bar_values(values: [40, 1, 30], stacked: true)
+      expect(values.map { |value| value[:text] }).to eq(%w[40 30])
+      expect(values[0][:y] - 4).to be_within(1).of(bars[0][:y] + (bars[0][:height] / 2))
+
+      expect(bar_values(values: [1, 2, 3]) { |plot| plot.y_axis(format: ->(value) { value.to_s * 20 }) }[1]).to be_empty
+    end
+  end
+
   it "stacks positive and negative bar values without crossing their baselines" do
     chart = Inkplot.plot do |plot|
       plot.bar(%w[A], [4], stacked: true)
@@ -409,7 +458,7 @@ RSpec.describe Inkplot do
     require_relative "../examples/gallery"
 
     charts = InkplotGallery.charts
-    expect(charts.length).to eq(26)
+    expect(charts.length).to eq(27)
     expect(charts.map { |_, chart| REXML::Document.new(chart.to_svg).root.name }.uniq).to eq(["svg"])
     charts.each do |name, chart|
       expect(File.read(File.join(__dir__, "../examples/gallery/#{name}.svg"))).to eq(chart.to_svg)
