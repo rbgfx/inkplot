@@ -275,6 +275,7 @@ ruby examples/gallery.rb
 ## API contracts
 
 - `to_svg` returns a standalone SVG string; `save` writes `.svg` or `.png` files. `to_png` returns PNG bytes and `to_image` returns a `Tessel::Image`.
+- Lines, areas, and bands with more points than the plot can show are drawn with fewer. The first, lowest, highest, and last point of each quarter of a pixel stay, so peaks stay visible. Dashed lines keep all points.
 - Paired x/y arrays must have the same length. Non-finite y values break line segments by default; use `gaps: :connect` to bridge them.
 - `hline` extends the y axis when its value is outside the data. Bar, box, and heatmap categories always use a band scale, and a heatmap cannot share its chart with other marks.
 - Stacked marks share one y axis. Error bars cannot be combined with stacked bars, and error values must not be negative.
