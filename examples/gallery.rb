@@ -95,6 +95,11 @@ module InkplotGallery
         p.band((6..12).to_a, [58, 56, 57, 59, 58, 61, 60], [58, 66, 73, 80, 87, 93, 100], label: "Likely range")
         p.line((6..12).to_a, [58, 61, 65, 69, 72, 77, 80], dash: true, label: "Forecast")
         p.line((1..6).to_a, [31, 38, 36, 45, 52, 58], label: "Sales")
+      end],
+      ["27-bar-values", Inkplot.plot(title: "Downloads per month") do |p|
+        p.y_axis(label: "Thousands")
+        p.bar(%w[Jan Feb Mar Apr], [12, 15, 14, 20], label: "Ruby", show_values: true)
+        p.bar(%w[Jan Feb Mar Apr], [8, 9, 12, 13], label: "Rust", show_values: true)
       end]
     ]
   end

@@ -690,6 +690,12 @@ module Inkplot
       VALUES.fetch(name.to_sym) { raise ArgumentError, "theme must be :light or :dark" }
     end
 
+    # The color of text that is easy to read on a color.
+    def text_on(color)
+      red, green, blue = Renderers::PNG.send(:color, color)
+      (0.299 * red) + (0.587 * green) + (0.114 * blue) > 140 ? "#20242B" : "#FFFFFF"
+    end
+
     def series_color(index, theme)
       color = PALETTE[index % PALETTE.length]
       return color if index < PALETTE.length || theme.to_sym == :light
@@ -710,7 +716,7 @@ module Inkplot
 
   class Builder
     LINE_OPTIONS = %i[dash gaps cap join width].freeze
-    MARK_OPTIONS = { line: LINE_OPTIONS, step: LINE_OPTIONS, scatter: %i[radius], area: %i[stacked], band: [], bar: %i[horizontal stacked],
+    MARK_OPTIONS = { line: LINE_OPTIONS, step: LINE_OPTIONS, scatter: %i[radius], area: %i[stacked], band: [], bar: %i[horizontal stacked show_values],
                      box: %i[horizontal], heatmap: %i[format], histogram: [] }.transform_values { |names| [*names, :axis].freeze }.freeze
     private_constant :LINE_OPTIONS, :MARK_OPTIONS
 
@@ -1032,7 +1038,7 @@ module Inkplot
         fill = blend(@low == @high ? 1.0 : (point[:value] - @low) / (@high - @low))
         title = "#{Tooltip.value(point[:y])}, #{Tooltip.value(point[:x])}: #{text}"
         cell = { type: :rect, class: "heatmap-cell", series_index: 0, x: x - (width / 2), y: y - (height / 2), width: width - gap, height: height - gap, fill: hex(fill), title: }
-        fits ? [cell, { type: :text, series_index: 0, x:, y: y + 4, text:, fill: text_color(fill), anchor: :middle, size: 11, title: }] : [cell]
+        fits ? [cell, { type: :text, series_index: 0, x:, y: y + 4, text:, fill: Theme.text_on(hex(fill)), anchor: :middle, size: 11, title: }] : [cell]
       end
     end
 
@@ -1047,11 +1053,6 @@ module Inkplot
     def blend(fraction)
       share = 0.08 + (0.92 * fraction)
       @background.zip(@color).map { |from, to| (from + ((to - from) * share)).round }
-    end
-
-    def text_color(fill)
-      brightness = (0.299 * fill[0]) + (0.587 * fill[1]) + (0.114 * fill[2])
-      brightness > 140 ? "#20242B" : "#FFFFFF"
     end
   end
 
@@ -1087,9 +1088,17 @@ module Inkplot
       y_values += builder.notes.filter_map { |note| note[:value] if note[:type] == :hline } unless horizontal || heatmap
       x_options = builder.x_options
       y_options = builder.y_options
+      if horizontal
+        x_values.concat(value_label_room(series, x_options, width - 140))
+      else
+        y_values.concat(value_label_room(left_series, y_options, height - 90))
+      end
       x_scale = build_scale(x_values, x_options, :x, series)
       y_scale = build_scale(y_values, y_options, :y, left_series)
-      y2_scale = build_scale(plotted_values(right_series) + stacked_totals(right_series), builder.y2_options, :y, right_series) if right_series.any?
+      if right_series.any?
+        y2_values = plotted_values(right_series) + stacked_totals(right_series) + value_label_room(right_series, builder.y2_options, height - 90)
+        y2_scale = build_scale(y2_values, builder.y2_options, :y, right_series)
+      end
       x_label = x_options[:format] || x_scale.method(:format)
       y_label = y_options[:format] || y_scale.method(:format)
       x_ticks = ticks(x_scale)
@@ -1184,6 +1193,7 @@ module Inkplot
       bars = series.select { |item| banded?(item) }
       bar_index = 0
       y_scales = { y: y_scale, y2: y2_scale }
+      value_formats = { y: horizontal ? x_options : y_options, y2: builder.y2_options }.transform_values { |options| value_format(options) }
       area_layers = stacked_layers(series, x_scale)
       positive_stack = Hash.new(0.0)
       negative_stack = Hash.new(0.0)
@@ -1234,8 +1244,20 @@ module Inkplot
           next
         end
         if item.type == :bar
-          points.each do |point|
+          bar_values = item.options[:show_values] ? points.map { |point| value_formats.fetch(item.options[:axis]).call(point[:y]).to_s if point[:y] } : []
+          unless item.options[:stacked]
+            share = total == 1 ? 1 : 0.82 / total
+            fits = if item.options[:horizontal]
+                     y_scale.bandwidth * 0.72 / total >= 11
+                   else
+                     bar_values.compact.all? { |text| TextMetrics.width(text, 11) <= x_scale.bandwidth * share }
+                   end
+            bar_values = [] unless fits
+          end
+          points.zip(bar_values) do |point, text|
             next unless point[:y] && point[:x]
+
+            label = nil
 
             if item.options[:horizontal]
               band = y_scale.bandwidth * (item.options[:stacked] ? 0.72 : 0.72 / total)
@@ -1257,6 +1279,7 @@ module Inkplot
               offset = item.options[:stacked] ? 0 : (current_bar_index - ((total - 1) / 2.0)) * band
               marks << { type: :rect, class: "bar-mark", series_index: index, x: [value, zero].min, y: category_y - (band / 2) + offset, width: (value - zero).abs, height: band,
                          fill: color, title: Tooltip.point(point, item.label) }
+              label = bar_value(marks.last, point, text, item.options[:stacked], x_scale, clip, colors[:foreground], horizontal: true) if text
               marks.concat(error_bar(point, category_y + offset, (band / 4).clamp(2, 6), x_scale, true, color: colors[:foreground], series_index: index))
             else
               band = x_scale.bandwidth * (item.options[:stacked] ? 0.78 : 0.82 / total)
@@ -1272,8 +1295,10 @@ module Inkplot
               offset = item.options[:stacked] ? 0 : (current_bar_index - ((total - 1) / 2.0)) * band
               marks << { type: :rect, class: "bar-mark", series_index: index, x: x - (band / 2) + offset, y: [y0, y1].min, width: [band - 1, 1].max, height: (y0 - y1).abs,
                          fill: color, title: Tooltip.point(point, item.label) }
+              label = bar_value(marks.last, point, text, item.options[:stacked], y_scale, clip, colors[:foreground], horizontal: false) if text
               marks.concat(error_bar(point, x + offset - 0.5, (band / 4).clamp(2, 6), y_scale, false, color: colors[:foreground], series_index: index))
             end
+            marks << label if label
           end
           next
         end
@@ -1445,6 +1470,45 @@ module Inkplot
         y = y.clamp(clip[1] + 9, clip[3] - 3)
       end
       { type: :text, x:, y:, text: note[:text], anchor: { 1 => :start, 0 => :middle, -1 => :end }.fetch(side), size: 11 }
+    end
+
+    def value_format(options) = options[:format] || Ticks.method(:number_label)
+
+    # Values just beyond the longest bars, which leave room for their labels on an axis without explicit limits.
+    def value_label_room(series, options, length)
+      items = series.select { |item| item.options[:show_values] && !item.options[:stacked] }
+      points = items.flat_map(&:points).select { |point| point[:y] }
+      low, high = [0.0, *points.flat_map { |point| point.values_at(:y, :low, :high).compact }].minmax
+      room = 18
+      room = points.map { |point| TextMetrics.width(value_format(options).call(point[:y]), 11) }.max.to_f + 10 if items.any? { |item| item.options[:horizontal] }
+      margin = (high - low) * room / [length, room * 2].max
+      [(low - margin if low.negative?), (high + margin if high.positive?)].compact
+    end
+
+    # Writes the value beyond the end of a bar and its error bar, or inside the bar where the plot ends or another bar follows.
+    # Returns nil when the text does not fit into the bar.
+    def bar_value(bar, point, text, stacked, scale, clip, color, horizontal:)
+      left, top = [bar[:x], bar[:y]].zip(clip.first(2)).map(&:max)
+      right, bottom = [bar[:x] + bar[:width], bar[:y] + bar[:height]].zip(clip.last(2)).map(&:min)
+      width = TextMetrics.width(text, 11)
+      common = { type: :text, class: "bar-value", series_index: bar[:series_index], text:, size: 11, title: bar[:title] }
+      inside = common.merge(fill: Theme.text_on(bar[:fill])) if right - left >= width + 6 && bottom - top >= 13
+      return inside&.merge(x: (left + right) / 2.0, y: ((top + bottom) / 2.0) + 4, anchor: :middle) if stacked
+
+      down = point[:y].negative?
+      tip = scale.map(point[down ? :low : :high] || point[:y]) || scale.range.first
+      if horizontal
+        y = ((top + bottom) / 2.0) + 4
+        fits = down ? tip - 5 - width >= clip[0] : tip + 5 + width <= clip[2]
+        return common.merge(x: tip + (down ? -5 : 5), y:, fill: color, anchor: down ? :end : :start) if fits
+
+        inside&.merge(x: down ? left + 5 : right - 5, y:, anchor: down ? :start : :end)
+      else
+        x = (left + right) / 2.0
+        return common.merge(x:, y: tip + (down ? 13 : -5), fill: color, anchor: :middle) if tip.between?(clip[1] + 14, clip[3] - (down ? 16 : 0))
+
+        inside&.merge(x:, y: down ? bottom - 4 : top + 12, anchor: :middle)
+      end
     end
 
     def error_bar(point, position, cap, scale, horizontal, **)
