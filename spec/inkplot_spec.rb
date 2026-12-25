@@ -474,6 +474,12 @@ RSpec.describe Inkplot do
     end
   end
 
+  it "rejects options that a mark or chart does not have" do
+    expect { Inkplot.line([1, 2], [3, 4], radius: 3, lable: "a") }.to raise_error(ArgumentError, /line has no option :radius, :lable; it takes label, color, dash/)
+    expect { Inkplot.plot { |plot| plot.area([1, 2], [3, 4], dash: true) } }.to raise_error(ArgumentError, /area has no option :dash/)
+    expect { Inkplot.plot(widht: 300) }.to raise_error(ArgumentError, /widht/)
+  end
+
   it "names the columns when the data do not have the one asked for" do
     rows = [{ day: 1 }, { day: 2, "revenue" => 12 }]
 

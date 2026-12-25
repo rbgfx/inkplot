@@ -687,10 +687,15 @@ module Inkplot
   end
 
   class Builder
+    LINE_OPTIONS = %i[dash gaps cap join width].freeze
+    MARK_OPTIONS = { line: LINE_OPTIONS, step: LINE_OPTIONS, scatter: %i[radius], area: %i[stacked], bar: %i[horizontal stacked],
+                     box: %i[horizontal], heatmap: %i[format], histogram: [] }.transform_values { |names| [*names, :axis].freeze }.freeze
+    private_constant :LINE_OPTIONS, :MARK_OPTIONS
+
     attr_reader :width, :height, :theme, :series, :x_options, :y_options, :y2_options, :notes
     attr_accessor :title_text, :x_label_text, :y_label_text, :y2_label_text, :legend_options
 
-    def initialize(width: 640, height: 360, theme: :light, title: nil, x_label: nil, y_label: nil, **_options)
+    def initialize(width: 640, height: 360, theme: :light, title: nil, x_label: nil, y_label: nil)
       @width = Integer(width)
       @height = Integer(height)
       raise ArgumentError, "chart dimensions must be at least 120×100" if @width < 120 || @height < 100
@@ -784,9 +789,11 @@ module Inkplot
 
     def add(type, points, label: nil, color: nil, **options)
       type = type.to_sym
-      raise ArgumentError, "unsupported chart mark: #{type}" unless %i[line scatter bar box area step histogram heatmap].include?(type)
+      raise ArgumentError, "unsupported chart mark: #{type}" unless MARK_OPTIONS.key?(type)
       raise ArgumentError, "a heatmap cannot share its chart with other marks" if @series.any? { |item| item.type == :heatmap } || (type == :heatmap && @series.any?)
       raise ArgumentError, "error bars need a line, scatter, or bar mark" if options[:error]
+      unknown = options.keys - MARK_OPTIONS.fetch(type)
+      raise ArgumentError, "#{type} has no option #{unknown.map(&:inspect).join(", ")}; it takes label, color, #{MARK_OPTIONS.fetch(type).join(", ")}" if unknown.any?
       raise ArgumentError, "error bars cannot be drawn on stacked bars" if options[:stacked] && points.any? { |point| point[:low] }
 
       options[:axis] = (options[:axis] || :y).to_sym
