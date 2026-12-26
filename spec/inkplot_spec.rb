@@ -325,6 +325,13 @@ RSpec.describe Inkplot do
     expect { crowded.to_svg }.to output(/cycles its eight-color palette/).to_stderr
   end
 
+  it "warns about bars that cover each other" do
+    bars = ->(**options) { -> { Inkplot.plot { |plot| plot.bar(%w[Tokyo Osaka Tokyo], [5, 3, 2], **options) }.to_svg } }
+    expect(&bars.call).to output("Inkplot draws several bars on top of each other at Tokyo; add up their values, or use stacked: true.\n").to_stderr
+    expect(&bars.call(stacked: true)).not_to output.to_stderr
+    expect { Inkplot.bar(%w[Tokyo Tokyo], [5, nil]).to_svg }.not_to output.to_stderr
+  end
+
   it "renders annotation and rule labels and avoids crowded category labels" do
     categories = (1..6).map { |index| "long_category_label_number_#{index}" }
     chart = Inkplot.plot(width: 420, title: "Annotations") do |plot|

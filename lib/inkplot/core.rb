@@ -1091,6 +1091,9 @@ module Inkplot
       raise ArgumentError, "chart has no data marks" if series.empty?
 
       warn "Inkplot cycles its eight-color palette after eight series." if series.length > Theme::PALETTE.length
+      bars = series.select { |item| item.type == :bar && !item.options[:stacked] }
+      covered = bars.filter_map { |item| item.points.filter_map { |point| point[:x] if point[:y] }.tally.find { |_, count| count > 1 }&.first }.first
+      warn "Inkplot draws several bars on top of each other at #{covered}; add up their values, or use stacked: true." if covered
       colors = Theme.colors(builder.theme)
       right_series, left_series = series.partition { |item| item.options[:axis] == :y2 }
       validate_axes(builder, left_series, right_series)
