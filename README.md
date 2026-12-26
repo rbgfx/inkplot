@@ -261,7 +261,7 @@ end
 chart.save("climate.svg")
 ```
 
-Grid lines, `hline`, and `annotate` belong to the left axis, so at least one mark has to use it. Heatmaps and horizontal bars have no second axis.
+Grid lines, `hline`, `hspan`, and `annotate` belong to the left axis, so at least one mark has to use it. Heatmaps and horizontal bars have no second axis.
 
 ### Dates and annotations
 
@@ -288,6 +288,17 @@ A string starts with the year, as in `2026-11-30`, `2026/11/30 14:05`, or `2026-
 
 `plot.annotate(x, y, "text")` places text at a data point, beside its dot if there is one; `hline` and `vline` can also carry labels.
 
+`hspan` and `vspan` color a part of the plot behind the data, such as a target range or an outage. They take a range of values or of positions. A range with one end reaches to the edge of the plot:
+
+```ruby
+Inkplot.plot(title: "Response time") do |plot|
+  plot.x_axis(type: :time)
+  plot.line(%w[2026-11-02 2026-11-03 2026-11-04 2026-11-05], [120, 135, 410, 128])
+  plot.vspan("2026-11-03".."2026-11-04", label: "outage")
+  plot.hspan(300.., label: "too slow", color: "#D55E00")
+end.save("outage.svg")
+```
+
 ### Several charts in one image
 
 `Inkplot.grid` arranges charts in rows, from left to right, for a report or a dashboard. The result has the methods of a chart, such as `save` and `to_svg`:
@@ -313,7 +324,7 @@ ruby examples/gallery.rb
 - `to_svg` returns a standalone SVG string; `save` writes `.svg` or `.png` files. `to_png` returns PNG bytes and `to_image` returns a `Tessel::Image`.
 - Lines, areas, and bands with more points than the plot can show are drawn with fewer. The first, lowest, highest, and last point of each quarter of a pixel stay, so peaks stay visible. Dashed lines keep all points.
 - Paired x/y arrays must have the same length. Non-finite y values break line segments by default; use `gaps: :connect` to bridge them.
-- `hline` extends the y axis when its value is outside the data. Bar, box, and heatmap categories always use a band scale, and a heatmap cannot share its chart with other marks.
+- `hline` and `hspan` extend the y axis when their values are outside the data. Bar, box, and heatmap categories always use a band scale, and a heatmap cannot share its chart with other marks.
 - Stacked marks share one y axis. Error bars cannot be combined with stacked bars, and error values must not be negative.
 - Explicit axis limits must be ordered. Log scales omit non-positive values. Time axes reject mixed time zones while preserving local daylight-saving transitions.
 - Invalid scales, colors, dimensions, and file extensions raise `ArgumentError`.

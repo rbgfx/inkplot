@@ -366,6 +366,36 @@ RSpec.describe Inkplot do
     expect(tick_labels(crowded, "end", size: 10).length).to be_between(10, 45)
   end
 
+  it "colors spans behind the marks, up to the edges of the plot" do
+    spans = lambda do |x, y, ranges, y_axis = {}|
+      chart = Inkplot.plot do |plot|
+        plot.y_axis(**y_axis)
+        plot.line(x, y)
+        ranges.each { |method, range| plot.public_send(method, range, label: "span") }
+      end
+      scene = Inkplot::SceneBuilder.call(chart, width: 400, height: 300)
+      left, top, right, bottom = scene.clip
+      scene.marks.take_while { |mark| mark[:class] == "span" }.map do |mark|
+        xs, ys = mark[:points].transpose.map(&:minmax)
+        [*xs.map { |value| ((value - left) / (right - left).to_f).round(2) }, *ys.reverse.map { |value| ((bottom - value) / (bottom - top).to_f).round(2) }]
+      end
+    end
+
+    limits = { min: 0, max: 10 }
+    expect(spans.call([0, 10], [0, 10], [[:hspan, 4..6], [:vspan, ..5]], limits)).to eq([[0, 1, 0.4, 0.6], [0, 0.5, 0, 1]])
+    expect(spans.call([0, 10], [0, 10], [[:vspan, 8..99], [:vspan, 20..30], [:vspan, "a".."b"]])).to eq([[0.8, 1, 0, 1]])
+    expect(spans.call(%w[a b c d], [1, 2, 3, 4], [[:vspan, "b".."c"], [:vspan, "x".."c"]])).to eq([[0.25, 0.75, 0, 1]])
+    expect(spans.call([Date.new(2026, 1, 1), Date.new(2026, 1, 11)], [1, 2], [[:vspan, "2026-01-06"..]])).to eq([[0.5, 1, 0, 1]])
+    expect(spans.call([1, 2], [1, 100], [[:vspan, 0..1.5], [:hspan, ..10]], { scale: :log })).to eq([[0, 0.5, 0, 1], [0, 1, 0, 0.5]])
+  end
+
+  it "extends the y axis to a span, and rejects spans without numbers" do
+    chart = ->(range) { Inkplot.plot { |plot| plot.line([1, 2]).then { plot.hspan(range) } } }
+    expect(chart.call(80..90).to_svg).to include(">100</text>")
+    expect { chart.call(5) }.to raise_error(ArgumentError, /range with at least one end/)
+    expect { chart.call("a".."b") }.to raise_error(ArgumentError, /finite and numeric/)
+  end
+
   it "places an annotation beside the dot at its position" do
     place = lambda do |x, y, anchor|
       chart = Inkplot.plot do |plot|

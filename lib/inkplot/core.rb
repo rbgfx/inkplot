@@ -829,6 +829,26 @@ module Inkplot
       @notes << { type: :vline, value:, label:, color: Theme.validate_color(color), dash: }
     end
 
+    # Colors the part of the plot between two values of the y axis, or from one value on, as in hspan(95..).
+    def hspan(range, label: nil, color: nil)
+      range = span(range)
+      ends = [range.begin, range.end].map { |value| value && (Data.number(value) || raise(ArgumentError, "the ends of hspan must be finite and numeric")) }
+      @notes << { type: :hspan, ends:, label:, color: Theme.validate_color(color) }
+    end
+
+    # Colors the part of the plot between two positions of the x axis, such as two dates or categories.
+    def vspan(range, label: nil, color: nil)
+      range = span(range)
+      @notes << { type: :vspan, ends: [range.begin, range.end], label:, color: Theme.validate_color(color) }
+    end
+
+    def span(range)
+      return range if range.is_a?(Range) && (range.begin || range.end)
+
+      raise ArgumentError, "a span needs a range with at least one end, such as 40..60 or 95.."
+    end
+    private :span
+
     def annotate(x, y, text, color: nil, anchor: :start)
       raise ArgumentError, "annotation text must not be empty" if text.to_s.empty?
       raise ArgumentError, "annotation anchor must be :start, :middle, or :end" unless %i[start middle end].include?(anchor.to_sym)
@@ -1106,7 +1126,7 @@ module Inkplot
         x_values.concat(stacked_totals(series)) if series.any? { |item| item.options[:stacked] }
       end
       heatmap = series.first if series.first.type == :heatmap
-      y_values += builder.notes.filter_map { |note| note[:value] if note[:type] == :hline } unless horizontal || heatmap
+      y_values += builder.notes.flat_map { |note| { hline: [note[:value]], hspan: note[:ends] }.fetch(note[:type], []).compact } unless horizontal || heatmap
       x_options = builder.x_options
       y_options = builder.y_options
       if horizontal
@@ -1394,9 +1414,19 @@ module Inkplot
       # Circles are not clipped, so points outside the plot are left out.
       marks.reject! { |mark| mark[:type] == :circle && !(mark[:cx].round(3).between?(clip[0], clip[2]) && mark[:cy].round(3).between?(clip[1], clip[3])) }
 
+      spans = []
       builder.notes.each do |note|
         color = note[:color] || colors[:axis]
         case note[:type]
+        when :hspan, :vspan
+          vertical = note[:type] == :vspan
+          near, far = span_edges(note[:ends], vertical ? x_scale : y_scale, vertical ? [left, width - right] : [top, height - bottom], vertical)
+          next unless near
+
+          corners = vertical ? [[near, top], [far, top], [far, height - bottom], [near, height - bottom]] : [[left, near], [width - right, near], [width - right, far], [left, far]]
+          spans << { type: :polygon, class: "span", points: corners, fill: color, opacity: 0.15, title: note[:label] }
+          place = vertical ? { x: near + 4, y: top + 12, anchor: :start } : { x: width - right - 4, y: near + 12, anchor: :end }
+          marks << { type: :text, text: note[:label], fill: color, size: 11, **place } if note[:label]
         when :hline
           y = y_scale.map(note[:value])
           if y
@@ -1415,6 +1445,9 @@ module Inkplot
           marks << annotation(note, x, y, marks, clip).merge(fill: color) if x && y
         end
       end
+
+      # Spans lie behind the data.
+      marks.unshift(*spans)
 
       if show_legend
         x, y = legend_position(builder.legend_options[:position], clip, legend_items.length, legend_width)
@@ -1436,6 +1469,20 @@ module Inkplot
         end
       end
       Scene.new(width:, height:, background: colors[:background], clip:, marks:, elements:)
+    end
+
+    # The pixels where a span starts and ends within the plot, or nil outside of it. Categories count with their whole width.
+    # Zero is infinitely far away on a logarithmic axis.
+    def span_edges(ends, scale, limits, vertical)
+      band = scale.is_a?(Scales::Band)
+      places = ends.map { |value| value && scale.map(value) }
+      return if ends.zip(places).any? { |value, place| value && !place && !(scale.is_a?(Scales::Log) && value.is_a?(Numeric)) }
+
+      first, last = places.zip(vertical ? limits : limits.reverse).map { |place, limit| place || limit }
+      half = band ? scale.bandwidth / 2.0 : 0
+      first, last = [first, last].minmax
+      edges = [first - (ends.first ? half : 0), last + (ends.last ? half : 0)].map { |edge| edge.clamp(*limits) }
+      edges if edges[0] < edges[1]
     end
 
     # The margin that the last tick label needs on the right, where it is centered on its tick.

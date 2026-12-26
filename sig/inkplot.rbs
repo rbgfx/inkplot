@@ -23,6 +23,8 @@ module Inkplot
     def heatmap: (untyped data, ?x: untyped, ?y: untyped, ?value: untyped, ?color: String?, ?format: (Symbol | ^(Float) -> untyped)?) -> Builder
     def histogram: (Array[untyped] values, ?bins: Symbol | Integer | Array[Numeric], ?label: String?, ?color: String?, ?axis: Symbol) -> Builder
     def hline: (Numeric value, ?label: String?, ?color: String?, ?dash: bool) -> Array[Hash[Symbol, untyped]]
+    def hspan: (Range[Numeric?] range, ?label: String?, ?color: String?) -> Array[Hash[Symbol, untyped]]
+    def vspan: (Range[untyped] range, ?label: String?, ?color: String?) -> Array[Hash[Symbol, untyped]]
     def vline: (untyped value, ?label: String?, ?color: String?, ?dash: bool) -> Array[Hash[Symbol, untyped]]
     def annotate: (untyped x, Numeric y, String text, ?color: String?, ?anchor: Symbol) -> Array[Hash[Symbol, untyped]]
   end
