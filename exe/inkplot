@@ -89,7 +89,7 @@ def chart(type, records, options)
   text = named.empty? ? "no column has numbers" : "column #{options[:y]&.first} has no numbers"
   size = options.slice(:width, :height, :theme)
   labels = options.slice(:title, :x_label, :y_label)
-  marks = options.slice(:stacked, :horizontal)
+  marks = options.slice(:stacked, :horizontal, :show_values, :points, :trend)
 
   if type == "heatmap"
     keys = options.values_at(:x, :y, :value)
@@ -144,6 +144,9 @@ parser = OptionParser.new(USAGE) do |opts|
   opts.on("--theme THEME", %i[light dark], "light or dark") { |value| options[:theme] = value }
   opts.on("--stacked", "Put bars or areas on top of each other") { options[:stacked] = true }
   opts.on("--horizontal", "Draw bars or boxes from left to right") { options[:horizontal] = true }
+  opts.on("--show-values", "Write the values on bars") { options[:show_values] = true }
+  opts.on("--points", "Put a dot on each value of a line or a step chart") { options[:points] = true }
+  opts.on("--trend", "Draw the straight line that fits a scatter chart best") { options[:trend] = true }
   opts.on("--bins N", Integer, "Number of bars in a histogram") { |value| options[:bins] = value }
   opts.on("--font FONT", "Font file, or name of an installed font, for PNG files") { |value| Inkplot.config.font = value }
   opts.on("--version") do

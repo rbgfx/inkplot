@@ -4,6 +4,7 @@
 
 - Read `14,047,594` and `7.5%` as numbers in the `inkplot` command, tables with semicolons and decimal commas, and tables without a row of names.
 - Put the names of the columns on the right axes with `--horizontal`. They were swapped.
+- Add `--show-values`, `--points`, and `--trend` to the `inkplot` command.
 - Separate the thousands of values from 10,000 in the charts of the `inkplot` command.
 - Draw CSV files with many rows in about 20% less time in the `inkplot` command.
 
