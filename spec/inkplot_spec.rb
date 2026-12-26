@@ -13,6 +13,64 @@ RSpec.describe Inkplot do
     expect(described_class.sparkline([nil, Float::NAN])).to eq("")
   end
 
+  describe "the command" do
+    around { |example| Dir.mktmpdir { |directory| Dir.chdir(directory) { example.run } } }
+
+    def inkplot(*arguments, input: "", environment: {})
+      root = File.expand_path("..", __dir__)
+      output, status = Open3.capture2e(environment, RbConfig.ruby, "-I#{root}/lib", "#{root}/exe/inkplot", *arguments, stdin_data: input)
+      [output.dup.force_encoding("UTF-8"), status.exitstatus]
+    end
+
+    def texts(path) = File.read(path, encoding: "UTF-8").scan(%r{<text[^>]*>([^<]*)</text>}).flatten
+
+    it "draws all columns with numbers of a CSV file, or the chosen ones" do
+      File.write("cities.csv", "\uFEFFmonth,Tokyo,note,Osaka\n2026-01,14,cold,9\n2026-02,16,,8\n")
+
+      expect(inkplot("line", "cities.csv", "-t", "Warmth", "-o", "all.svg")).to eq(["all.svg\n", 0])
+      expect(texts("all.svg")).to include("Warmth", "month", "Tokyo", "Osaka", "2026-01-05")
+      expect(inkplot("bar", "cities.csv", "-y", "Osaka")).to eq(["chart.svg\n", 0])
+      expect(texts("chart.svg")).to include("Osaka", "2026-01")
+      expect(texts("chart.svg")).not_to include("Tokyo")
+    end
+
+    it "groups records by a column" do
+      expect(inkplot("scatter", "-c", "kind", input: "x\ty\tkind\n1\t2\tred\n2\t3\tblue\n").last).to eq(0)
+      expect(texts("chart.svg")).to include("red", "blue", "x", "y")
+    end
+
+    it "reads JSON records, values, and columns" do
+      ['{"Ruby": 3, "C": 1}', '[{"name": "Ruby", "size": 3}, {"name": "C", "size": 1}]', '{"name": ["Ruby", "C"], "size": [3, 1]}'].each do |json|
+        expect(inkplot("pie", input: json).last).to eq(0)
+        expect(texts("chart.svg")).to eq(["Ruby (75%)", "C (25%)"])
+      end
+    end
+
+    it "draws histograms, box plots, and heatmaps of a table" do
+      table = "id,a,b\nr1,1,4\nr2,2,5\nr3,3,7\n"
+      expect(%w[histogram box heatmap].map { |type| inkplot(type, "-o", "#{type}.svg", input: table).last }).to eq([0, 0, 0])
+      expect(texts("box.svg")).to include("a", "b")
+      expect(texts("heatmap.svg")).to include("r1", "r3", "a", "b", "7")
+    end
+
+    it "reads Japanese files of Excel without a locale" do
+      File.binwrite("売上.csv", "年,売上\n2025,120\n2026,150\n".encode("Windows-31J"))
+
+      expect(inkplot("bar", "売上.csv", "-t", "推移", environment: { "LC_ALL" => "C" })).to eq(["chart.svg\n", 0])
+      expect(texts("chart.svg")).to include("年", "売上", "推移", "2025")
+    end
+
+    it "explains mistakes" do
+      table = "month,Tokyo\n1,2\n"
+      expect(inkplot("lines", input: table)).to eq(["inkplot: unknown type: lines; use line, step, area, scatter, bar, box, histogram, heatmap, pie\n", 1])
+      expect(inkplot("line", "-y", "Kyoto", input: table)).to eq(["inkplot: there is no column Kyoto; the columns are month, Tokyo\n", 1])
+      expect(inkplot("line", input: "a,b\nx,y\n")).to eq(["inkplot: no column has numbers\n", 1])
+      expect(inkplot("line", input: "a,b\n")).to eq(["inkplot: the data have no rows\n", 1])
+      expect(inkplot("line", input: "a,b\n\"x,1\n")).to match([/\Ainkplot: .*quoted/, 1])
+      expect(inkplot("line", "missing.csv")).to eq(["inkplot: No such file or directory - missing.csv\n", 1])
+    end
+  end
+
   it "describes a chart without its data" do
     expect(Inkplot.line([1, 3, 2], width: 320, height: 200).inspect).to eq("#<Inkplot::Chart 320x200>")
   end
