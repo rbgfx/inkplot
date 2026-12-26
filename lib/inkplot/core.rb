@@ -724,7 +724,7 @@ module Inkplot
   end
 
   class Builder
-    LINE_OPTIONS = %i[dash gaps cap join width].freeze
+    LINE_OPTIONS = %i[dash gaps cap join width points].freeze
     MARK_OPTIONS = { line: LINE_OPTIONS, step: LINE_OPTIONS, scatter: %i[radius opacity trend], area: %i[stacked], band: [], bar: %i[horizontal stacked show_values],
                      box: %i[horizontal], heatmap: %i[format], histogram: [] }.transform_values { |names| [*names, :axis].freeze }.freeze
     private_constant :LINE_OPTIONS, :MARK_OPTIONS
@@ -1343,6 +1343,7 @@ module Inkplot
             end
             marks << { type: :line, class: "mark-line", series_index: index, points: coordinates, stroke: color, width: item.options[:width] || 2,
                        dash: item.options[:dash], cap: item.options[:cap], join: item.options[:join], title: item.label }
+            marks.concat(segment.map { |point| lone_point(point, index, color, item.options[:width] || 2, item.label).merge(class: "line-point") }) if item.options[:points]
           end
         when :area
           if (layer = area_layers[index])

@@ -13,11 +13,11 @@ module Inkplot
     def y_axis: (?label: String?, ?type: Symbol?, ?scale: Symbol?, ?min: untyped, ?max: untyped, ?order: Array[untyped]?, ?format: (Symbol | ^(untyped) -> untyped)?) -> Hash[Symbol, untyped]
     def y2_axis: (?label: String?, ?type: Symbol?, ?scale: Symbol?, ?min: untyped, ?max: untyped, ?order: Array[untyped]?, ?format: (Symbol | ^(untyped) -> untyped)?) -> Hash[Symbol, untyped]
     def legend: (?position: Symbol) -> Hash[Symbol, Symbol]
-    def line: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?error: error, ?dash: bool, ?gaps: Symbol, ?cap: Symbol, ?join: Symbol, ?axis: Symbol, **untyped options) -> Builder
+    def line: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?error: error, ?dash: bool, ?gaps: Symbol, ?cap: Symbol, ?join: Symbol, ?points: bool, ?axis: Symbol, **untyped options) -> Builder
     def scatter: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?size: untyped, ?radius: Numeric, ?opacity: Numeric, ?trend: bool, ?error: error, ?axis: Symbol, **untyped options) -> Builder
     def area: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?stacked: bool, ?axis: Symbol, **untyped options) -> Builder
     def band: (untyped data, ?untyped lows, ?untyped highs, ?x: untyped, ?low: untyped, ?high: untyped, ?label: String?, ?color: String?, ?axis: Symbol, **untyped options) -> Builder
-    def step: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?axis: Symbol, **untyped options) -> Builder
+    def step: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?points: bool, ?axis: Symbol, **untyped options) -> Builder
     def bar: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?horizontal: bool, ?stacked: bool, ?error: error, ?axis: Symbol, **untyped options) -> Builder
     def box: (untyped categories, ?untyped values, ?label: String?, ?color: String?, ?horizontal: bool, ?axis: Symbol) -> Builder
     def heatmap: (untyped data, ?x: untyped, ?y: untyped, ?value: untyped, ?color: String?, ?format: (Symbol | ^(Float) -> untyped)?) -> Builder

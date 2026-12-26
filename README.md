@@ -43,6 +43,8 @@ end
 svg = chart.to_svg
 ```
 
+`points: true` in `line` and `step` puts a dot on each value. In SVG, the tooltip of a dot shows the value.
+
 The legend is beside the plot with `position: :top_right`, the default, or `:bottom_right`. It is drawn over the plot with `:top_left`, `:top`, `:bottom_left`, or `:bottom`. Charts with one labeled series have no legend.
 
 Pass `format:` to control tick labels. `:thousands` writes 1200000 as 1,200,000, `:compact` writes it as 1.2M, and `:percent` writes 0.42 as 42%. For other labels, pass a callable. It receives the tick value: a number, a `Time`, or a category.
@@ -74,7 +76,7 @@ Set `Inkplot.config.font` to a TrueType font path for Unicode text. Without a fo
 
 ## Tooltips in SVG
 
-A browser shows the values of a bar, a scatter point, a histogram bin, a box, or a heatmap cell while the pointer rests on it, and the label of a line or an area. Open the SVG file, or put the result of `to_svg` into an HTML page. Images in an `<img>` element have no tooltips.
+A browser shows the values of a bar, a scatter point, a dot on a line, a histogram bin, a box, or a heatmap cell while the pointer rests on it, and the label of a line or an area. Open the SVG file, or put the result of `to_svg` into an HTML page. Images in an `<img>` element have no tooltips.
 
 ## Data and output
 

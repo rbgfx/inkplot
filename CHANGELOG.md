@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Draw pie charts with `Inkplot.pie`, and rings with `hole: 0.6`.
+- Put a dot on each value of a line or a step chart with `points: true`. In SVG, its tooltip shows the value.
 - Write PNG files of scatter charts about 25% faster. With a Tessel newer than 0.6.0, area charts take a fifth of the time.
 - Name the valid values when an option has an unknown one.
 

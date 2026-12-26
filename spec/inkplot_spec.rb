@@ -730,6 +730,17 @@ RSpec.describe Inkplot do
     expect(clipped.map(&:name)).to eq(["path"])
   end
 
+  it "puts dots with tooltips on the values of lines and steps" do
+    %i[line step].each do |mark|
+      svg = ->(**options) { Inkplot.plot { |plot| plot.public_send(mark, %w[a b c d], [1, 5, nil, 4], label: "Visits", **options) }.to_svg }
+
+      expect(svg.call).not_to include("line-point")
+      expect(svg.call(points: true).scan("line-point").size).to eq(2)
+      expect(svg.call(points: true)).to match(%r{<circle class="line-point"[^>]*><title>Visits\nb: 5</title></circle>})
+      expect(svg.call(points: true).scan("lone-point").size).to eq(1)
+    end
+  end
+
   it "draws scatter points with a chosen radius" do
     radii = ->(chart) { REXML::XPath.match(REXML::Document.new(chart.to_svg), "//*[@class='series-point']").map { |point| point.attributes["r"] } }
     expect(radii.call(Inkplot.scatter([1, 2], [3, 4], radius: 1.5))).to eq(%w[1.5 1.5])
