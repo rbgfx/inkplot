@@ -127,6 +127,7 @@ module Inkplot
       private_class_method :circle
 
       def circle_pixels(image, cx, cy, radius, pixels, clip = nil)
+        pixels = pixels.pack("C4").freeze
         top = [0, (cy - radius).floor].max
         bottom = [image.height - 1, (cy + radius).ceil].min
         if clip
@@ -254,14 +255,19 @@ module Inkplot
       end
       private_class_method :downsample_tile
 
+      # Colors count as much as their alpha.
       def average(pixels)
-        alpha = pixels.sum { |pixel| pixel & 0xff }
+        red = green = blue = alpha = 0
+        pixels.each do |pixel|
+          weight = pixel & 0xff
+          red += (pixel >> 24) * weight
+          green += ((pixel >> 16) & 0xff) * weight
+          blue += ((pixel >> 8) & 0xff) * weight
+          alpha += weight
+        end
         return 0 if alpha.zero?
 
-        [24, 16, 8].reduce((alpha.to_f / pixels.length).round) do |result, shift|
-          total = pixels.sum { |pixel| ((pixel >> shift) & 0xff) * (pixel & 0xff) }
-          result | ((total.to_f / alpha).round << shift)
-        end
+        ((red.to_f / alpha).round << 24) | ((green.to_f / alpha).round << 16) | ((blue.to_f / alpha).round << 8) | (alpha.to_f / pixels.length).round
       end
       private_class_method :average
     end
