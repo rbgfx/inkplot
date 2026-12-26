@@ -5,6 +5,7 @@
 - Draw pie charts with `Inkplot.pie`, and rings with `hole: 0.6`.
 - Put a dot on each value of a line or a step chart with `points: true`. In SVG, its tooltip shows the value.
 - Write PNG files of scatter charts about 25% faster. With a Tessel newer than 0.6.0, area charts take a fifth of the time.
+- Draw PNG files of line, step, and area charts faster. A chart of four lines with 200 points each takes about 40% less time, and 60% less with YJIT. The images are the same.
 - Draw a legend within the plot, such as `position: :top`, on top of the marks. Bars and areas covered it.
 - Name the characters that a PNG file shows as `?`. The warning also appeared for characters that the font has.
 - Give accented letters in PNG files the width of other letters. `São` was as wide as if it had a Japanese character.

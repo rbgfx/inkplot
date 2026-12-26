@@ -251,12 +251,19 @@ module Inkplot
         lower = pixels.length / 2
         Array.new(lower / 2) do |x|
           left = x * 2
-          block = [pixels[left], pixels[left + 1], pixels[lower + left], pixels[lower + left + 1]]
-          first = block[0]
-          if first == block[1] && first == block[2] && first == block[3]
-            first.nobits?(0xff) ? 0 : first
+          a = pixels[left]
+          b = pixels[left + 1]
+          c = pixels[lower + left]
+          d = pixels[lower + left + 1]
+          if a == b && a == c && a == d
+            a.nobits?(0xff) ? 0 : a
+          elsif (a & b & c & d).allbits?(0xff)
+            # Two channels at a time, each with room for the sum of four.
+            even = (a & 0xff00ff) + (b & 0xff00ff) + (c & 0xff00ff) + (d & 0xff00ff) + 0x20002
+            odd = ((a >> 8) & 0xff00ff) + ((b >> 8) & 0xff00ff) + ((c >> 8) & 0xff00ff) + ((d >> 8) & 0xff00ff) + 0x20002
+            ((even >> 2) & 0xff00ff) | (((odd >> 2) & 0xff00ff) << 8)
           else
-            average(block)
+            average([a, b, c, d])
           end
         end.pack("N*")
       end
@@ -337,6 +344,37 @@ module Inkplot
             end
           end
         end
+
+        # Fills a triangle or the rectangle around a line. Its sides cross each pixel row twice or not at all,
+        # so the second crossing completes the row.
+        def convex(image, points, rgba, clip: nil)
+          clip_left, clip_top, clip_right, clip_bottom = clip || [0, 0, image.width, image.height]
+          top = [points.map(&:last).min.floor, 0, clip_top].max
+          bottom = [points.map(&:last).max.ceil, image.height, clip_bottom].min
+          return if top >= bottom
+
+          crossings = Array.new(bottom - top)
+          points.each_with_index do |(x1, y1), index|
+            x0, y0 = points[index - 1]
+            across = x1 - x0
+            down = y1 - y0
+            upper, lower = down.positive? ? [y0, y1] : [y1, y0]
+            y = [(upper - 0.5).ceil, top].max
+            finish = [(lower - 0.5).ceil, bottom].min
+            while y < finish
+              x = x0 + ((y + 0.5 - y0) * across / down)
+              if (other = crossings[y - top])
+                start, stop = x < other ? [x, other] : [other, x]
+                left = [clip_left, 0, (start - 0.5).ceil].max
+                right = [clip_right, image.width, (stop - 0.5).ceil].min
+                image.fill_rect(left, y, right - left, 1, rgba, blend: :alpha) if left < right
+              else
+                crossings[y - top] = x
+              end
+              y += 1
+            end
+          end
+        end
       end
 
       module Stroker
@@ -349,10 +387,12 @@ module Inkplot
           points = Raster.thin(points) unless element[:dash]
           width = (element[:width] || 1) * factor
           color = PNG.send(:color, element[:stroke])
+          rgba = color.pack("C4").freeze
+          inside = PNG.send(:scaled_clip, clip)
           segments = element[:dash] ? dashed(points, 5 * factor, 4 * factor) : points.each_cons(2).to_a
           segments.each do |first, last|
             polygon = segment_polygon(first, last, width)
-            PathFiller.fill(image, polygon, color, clip: PNG.send(:scaled_clip, clip))
+            PathFiller.convex(image, polygon, rgba, clip: inside) unless polygon.empty?
           end
           return if element[:dash]
 
@@ -363,9 +403,9 @@ module Inkplot
           when :round
             points[1...-1].each { |x, y| PNG.send(:circle_pixels, image, x, y, width / 2, color, clip) }
           when :miter
-            points.each_cons(3) { |previous, current, following| miter_join(image, previous, current, following, width, color, clip) }
+            points.each_cons(3) { |previous, current, following| miter_join(image, previous, current, following, width, rgba, inside) }
           when :bevel
-            points.each_cons(3) { |previous, current, following| bevel_join(image, previous, current, following, width, color, clip) }
+            points.each_cons(3) { |previous, current, following| bevel_join(image, previous, current, following, width, rgba, inside) }
           end
         end
 
@@ -398,7 +438,7 @@ module Inkplot
             t = (((b[0] - a[0]) * second[1]) - ((b[1] - a[1]) * second[0])) / cross
             corner = [a[0] + (first[0] * t), a[1] + (first[1] * t)]
             corner = current if Math.hypot(corner[0] - current[0], corner[1] - current[1]) > width * 4
-            PathFiller.fill(image, [a, corner, b], color, clip: PNG.send(:scaled_clip, clip))
+            PathFiller.convex(image, [a, corner, b], color, clip:)
           end
         end
         private_class_method :miter_join
@@ -421,7 +461,7 @@ module Inkplot
           [-1, 1].each do |side|
             a = [current[0] + (first_normal[0] * width * side / 2), current[1] + (first_normal[1] * width * side / 2)]
             b = [current[0] + (second_normal[0] * width * side / 2), current[1] + (second_normal[1] * width * side / 2)]
-            PathFiller.fill(image, [current, a, b], color, clip: PNG.send(:scaled_clip, clip))
+            PathFiller.convex(image, [current, a, b], color, clip:)
           end
         end
         private_class_method :bevel_join
