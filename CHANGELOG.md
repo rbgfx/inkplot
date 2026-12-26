@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Draw pie charts with `Inkplot.pie`, and rings with `hole: 0.6`.
+
 ## [0.8.0] - 2026-12-26
 
 - Draw the straight line that fits the points of a scatter chart best with `trend: true`. Its tooltip shows R².

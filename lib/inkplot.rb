@@ -2,6 +2,7 @@
 
 require_relative "inkplot/version"
 require_relative "inkplot/core"
+require_relative "inkplot/pie"
 require_relative "inkplot/renderers/svg"
 require_relative "inkplot/renderers/png"
 
@@ -61,6 +62,9 @@ module Inkplot
       builder.histogram(data, bins:, **mark_options)
       Chart.new(builder)
     end
+
+    # With hole: 0.6, the pie is a ring.
+    def pie(data, values = nil, x: nil, y: nil, **) = Pie.new(Data.points(data, values, x:, y:), **)
 
     # Arranges charts in rows, from left to right.
     def grid(charts, columns: 2, title: nil) = Grid.new(charts, columns:, title:)

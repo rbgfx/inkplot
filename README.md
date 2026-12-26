@@ -188,6 +188,17 @@ Inkplot.box(latency, y_label: "ms").save("latency.svg")
 
 Use `horizontal: true` for long category names, and call `plot.box` more than once with a `label:` to compare groups. `Inkplot.box` also accepts records with `x:` for the category and `y:` for the value.
 
+### Pie charts
+
+`Inkplot.pie` shows the shares of a whole, clockwise from the top. The list beside it names each slice with its percentage:
+
+~~~ruby
+Inkplot.pie({ "Ruby" => 42, "C" => 25, "Objective-C" => 9 }, title: "Lines of code").save("pie.svg")
+Inkplot.pie(orders, x: :country, y: :total, hole: 0.6).save("ring.svg")
+~~~
+
+`hole:` turns the pie into a ring. It is the inner radius as a part of the outer one. A bar chart shows small differences better, so keep pies for a few shares that differ clearly.
+
 ### Heatmaps
 
 `heatmap` colors one cell for each pair of categories. Pass a hash of rows, such as a confusion matrix. Cells show their values when the text fits, and a key beside the plot shows the range:
