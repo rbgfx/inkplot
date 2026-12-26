@@ -72,7 +72,7 @@ chart.save("series.png", scale: 2)
 png_bytes = chart.to_png
 ```
 
-Set `Inkplot.config.font` to a TrueType font path for Unicode text. Without a font path, PNG output uses Glyphic's small bitmap font, which has the letters of European languages; SVG uses the viewer's system fonts.
+Set `Inkplot.config.font` to a TrueType font path for Unicode text, or with Glyphic 0.7.0 or newer to the name of an installed font, such as `"Hiragino Sans"`. Without a font path, PNG output uses Glyphic's small bitmap font, which has the letters of European languages; SVG uses the viewer's system fonts.
 
 ## Tooltips in SVG
 
