@@ -903,11 +903,11 @@ module Inkplot
     def inspect = "#<#{self.class} #{width}x#{height}>"
 
     def to_svg(width: self.width, height: self.height)
-      Renderers::SVG.render(SceneBuilder.call(self, width: width, height: height))
+      Renderers::SVG.render(scene(width:, height:))
     end
 
     def to_image(width: self.width, height: self.height, scale: 1)
-      Renderers::PNG.render(SceneBuilder.call(self, width: width, height: height), scale:)
+      Renderers::PNG.render(scene(width:, height:), scale:)
     end
 
     def to_png(width: self.width, height: self.height, scale: 1)
@@ -928,6 +928,9 @@ module Inkplot
       end
       path
     end
+
+    # What the renderers and Grid draw.
+    def scene(width:, height:) = SceneBuilder.call(self, width:, height:)
 
     private
 
@@ -971,7 +974,7 @@ module Inkplot
       lefts = edges(column_widths, Integer(width))
       tops = edges(row_heights, Integer(height) - title_height)
       scenes = @rows.zip(tops.each_cons(2)).flat_map do |row, (top, bottom)|
-        row.zip(lefts.each_cons(2)).map { |chart, (left, right)| [SceneBuilder.call(chart, width: right - left, height: bottom - top), left, title_height + top] }
+        row.zip(lefts.each_cons(2)).map { |chart, (left, right)| [chart.scene(width: right - left, height: bottom - top), left, title_height + top] }
       end
       @title ? [[title_scene(Integer(width)), 0, 0], *scenes] : scenes
     end

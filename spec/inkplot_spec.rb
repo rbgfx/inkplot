@@ -943,6 +943,46 @@ RSpec.describe Inkplot do
     REXML::XPath.match(REXML::Document.new(chart.to_svg), "//*[@class='#{css_class}']").map { |mark| mark.attributes[dimension].to_f }
   end
 
+  describe ".pie" do
+    it "gives each slice its share of the circle and names it" do
+      chart = Inkplot.pie({ "Ruby" => 3, "C" => 1, "none" => 0, "unknown" => nil }, title: "Code")
+      document = REXML::Document.new(chart.to_svg)
+      slices = REXML::XPath.match(document, "//*[@class='pie-slice']")
+
+      expect(REXML::XPath.match(document, "//text").map(&:text)).to eq(["Code", "Ruby (75%)", "C (25%)", "none (0%)"])
+      expect(slices.map { |slice| slice.elements["title"].text }).to eq(["Ruby: 3 (75%)", "C: 1 (25%)"])
+      image = chart.to_image
+      counts = %w[#0072B2 #E69F00].map { |color| image.bytes.unpack("N*").count(Tessel::Color.pack(color).unpack1("N")) }
+      expect(counts[0].fdiv(counts[1])).to be_within(0.05).of(3)
+      center_x = 238
+      center_y = 191
+      expect([[40, -40], [40, 40], [-40, 40]].map { |x, y| image[center_x + x, center_y + y] }).to eq([[0, 114, 178, 255]] * 3)
+      expect(image[center_x - 40, center_y - 40]).to eq([230, 159, 0, 255])
+    end
+
+    it "leaves a hole, reads records, and fits into a grid" do
+      records = [{ "name" => "a", "count" => "2" }, { "name" => "b", "count" => 2 }]
+      ring = Inkplot.pie(records, x: "name", y: :count, hole: 0.5, theme: :dark, width: 300, height: 200)
+      center = REXML::XPath.first(REXML::Document.new(ring.to_svg), "//*[@class='pie-gap']/@d").value.scan(/[\d.]+/).first(2).map(&:to_f)
+
+      expect(ring.to_image[center[0].round, center[1].round + 20]).to eq([0x17, 0x1B, 0x22, 255])
+      expect(REXML::XPath.match(REXML::Document.new(Inkplot.grid([ring, Inkplot.pie({ a: 1 })]).to_svg), "//*[@class='pie-slice']").length).to eq(3)
+    end
+
+    it "does not hide thin slices behind the gaps" do
+      image = Inkplot.pie({ a: 1000, b: 3, c: 1000 }).to_image
+
+      expect(image.bytes.unpack("N*").count(0xE69F00FF)).to be > (12 * 12) + 20
+    end
+
+    it "explains values that a pie cannot show" do
+      expect { Inkplot.pie({ a: 2, b: -1 }) }.to raise_error(ArgumentError, "a pie cannot show negative values")
+      [{}, { a: 0 }, { a: nil }].each { |data| expect { Inkplot.pie(data) }.to raise_error(ArgumentError, "a pie needs a positive value") }
+      [1, -0.1, "0.5"].each { |hole| expect { Inkplot.pie({ a: 1 }, hole:) }.to raise_error(ArgumentError, /hole must be/) }
+      expect { Inkplot.pie([1] * 8).to_svg(width: 300, height: 120) }.to raise_error(ArgumentError, /too small/)
+    end
+  end
+
   describe ".grid" do
     let(:charts) do
       [Inkplot.line([1, 3, 2], title: "First"),
