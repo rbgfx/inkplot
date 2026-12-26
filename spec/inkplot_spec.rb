@@ -764,6 +764,43 @@ RSpec.describe Inkplot do
     end
   end
 
+  it "draws a legend within the plot on top of the marks" do
+    svg = lambda do |position|
+      Inkplot.plot do |plot|
+        2.times { |index| plot.bar(%w[a b c], [9, 9, 9], label: "part #{index}", stacked: true) }
+        plot.legend(position:)
+      end.to_svg
+    end
+    %i[top_left top bottom_left bottom].each do |position|
+      last_bar = svg.call(position).rindex("bar-mark")
+      expect([svg.call(position).index("legend-background"), svg.call(position).index(">part 0</text>")]).to all(be > last_bar)
+    end
+    expect(svg.call(:top_right)).not_to include("legend-background")
+  end
+
+  it "shortens names of axes that do not fit" do
+    long = "a name that goes on " * 20
+    chart = Inkplot.plot(width: 300, height: 200) do |plot|
+      plot.line([1, 2], [3, 4])
+      plot.line([1, 2], [300, 400], axis: :y2)
+      plot.x_axis(label: long)
+      plot.y_axis(label: long)
+      plot.y2_axis(label: "short")
+    end
+    names = chart.to_svg.scan(%r{>(a name[^<]*|short)</text>}).flatten
+    expect(names.length).to eq(3)
+    expect(names.last).to eq("short")
+    names.first(2).zip([300, 200]) do |name, room|
+      expect(name).to end_with("...")
+      expect(Inkplot::TextMetrics.width(name, 11)).to be_between(room / 2, room)
+    end
+  end
+
+  it "shows the values of horizontal bars as long as the rows have room for them" do
+    values = ->(rows) { Inkplot.plot(width: 460, height: 280) { |plot| plot.bar((1..rows).map { |row| "row #{row}" }, [5.5] * rows, horizontal: true, show_values: true) }.to_svg.scan(">5.5</text>").size }
+    expect([values.call(16), values.call(40)]).to eq([16, 0])
+  end
+
   it "centers a legend at the top or bottom of the plot area" do
     %i[top bottom].each do |position|
       chart = Inkplot.plot(width: 300, height: 160) do |plot|
