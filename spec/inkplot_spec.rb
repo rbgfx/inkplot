@@ -75,6 +75,17 @@ RSpec.describe Inkplot do
       expect(texts("chart.svg")).to include("30,000")
     end
 
+    it "passes the options of a type to its marks" do
+      table = "a,b\n1,2\n2,3\n3,7\n"
+      expect(inkplot("bar", "--show-values", input: table).last).to eq(0)
+      expect(File.read("chart.svg")).to include(">7</text>")
+      expect(inkplot("scatter", "--trend", input: table).last).to eq(0)
+      expect(File.read("chart.svg")).to include("R²")
+      expect(inkplot("line", "--points", input: table).last).to eq(0)
+      expect(File.read("chart.svg").scan("<circle").length).to eq(3)
+      expect(inkplot("line", "--trend", input: table)).to match([/\Ainkplot: line has no option :trend/, 1])
+    end
+
     it "names the axes of horizontal bars" do
       bottom = lambda do |*options|
         inkplot("bar", *options, input: "city,people\nTokyo,3\n")
