@@ -633,7 +633,7 @@ module Inkplot
         return font.measure(text.to_s)[0]
       end
 
-      text.to_s.each_char.sum { |character| character.ascii_only? ? size * 0.58 : size }
+      text.to_s.each_char.sum { |character| character.bytesize < 3 ? size * 0.58 : size }
     rescue LoadError
       raise if Inkplot.config.font
 

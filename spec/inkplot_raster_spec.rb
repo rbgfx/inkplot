@@ -156,13 +156,13 @@ RSpec.describe "Inkplot PNG output" do
     Inkplot.config.font = previous_font
   end
 
-  it "warns when fallback bitmap text receives Unicode" do
+  it "warns about characters that the built-in font does not have" do
     skip "tessel and glyphic are not on the load path" unless raster_dependencies?
 
     previous_font = Inkplot.config.font
     Inkplot.config.font = nil
-    unicode_chart = Inkplot.plot(title: "日本語") { |plot| plot.line([0, 1], [1, 2]) }
-    expect { unicode_chart.to_png }.to output(/ASCII-only/).to_stderr
+    unicode_chart = Inkplot.plot(title: "日本語 a日") { |plot| plot.line([0, 1], [1, 2]) }
+    expect { unicode_chart.to_png }.to output("Inkplot draws ? for 日 本 語 in PNG files; set Inkplot.config.font to a font with these characters.\n").to_stderr
   ensure
     Inkplot.config.font = previous_font
   end

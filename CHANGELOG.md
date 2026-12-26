@@ -6,6 +6,8 @@
 - Put a dot on each value of a line or a step chart with `points: true`. In SVG, its tooltip shows the value.
 - Write PNG files of scatter charts about 25% faster. With a Tessel newer than 0.6.0, area charts take a fifth of the time.
 - Draw a legend within the plot, such as `position: :top`, on top of the marks. Bars and areas covered it.
+- Name the characters that a PNG file shows as `?`. The warning also appeared for characters that the font has.
+- Give accented letters in PNG files the width of other letters. `São` was as wide as if it had a Japanese character.
 - Shorten names of axes that are longer than the chart. Both of their ends were cut off.
 - Show the values of horizontal bars in charts with more rows.
 - Name the valid values when an option has an unknown one.
