@@ -1194,12 +1194,13 @@ module Inkplot
       elements.concat(right_axis(y2_scale, y2_ticks, clip, colors[:axis])) if y2_scale
       elements << { type: :text, x: width / 2.0, y: 22, text: TextMetrics.fit(builder.title_text, width - 40, 15), fill: colors[:foreground], anchor: :middle, size: 15 } if builder.title_text
       if builder.x_label_text
-        elements << { type: :text, x: (left + width - right) / 2.0, y: height - 5, text: builder.x_label_text, fill: colors[:foreground], anchor: :middle,
+        center = (left + width - right) / 2.0
+        elements << { type: :text, x: center, y: height - 5, text: TextMetrics.fit(builder.x_label_text, ([center, width - center].min * 2) - 8, 11), fill: colors[:foreground], anchor: :middle,
                       size: 11 }
       end
-      elements << { type: :text, x: 14, y: height / 2.0, text: builder.y_label_text, fill: colors[:foreground], anchor: :middle, size: 11, rotate: -90 } if builder.y_label_text
+      elements << { type: :text, x: 14, y: height / 2.0, text: TextMetrics.fit(builder.y_label_text, height - 8, 11), fill: colors[:foreground], anchor: :middle, size: 11, rotate: -90 } if builder.y_label_text
       if builder.y2_label_text
-        elements << { type: :text, x: width - right + y2_room - 4, y: height / 2.0, text: builder.y2_label_text, fill: colors[:foreground], anchor: :middle,
+        elements << { type: :text, x: width - right + y2_room - 4, y: height / 2.0, text: TextMetrics.fit(builder.y2_label_text, height - 8, 11), fill: colors[:foreground], anchor: :middle,
                       size: 11, rotate: -90 }
       end
 
@@ -1266,7 +1267,7 @@ module Inkplot
           unless item.options[:stacked]
             share = total == 1 ? 1 : 0.82 / total
             fits = if item.options[:horizontal]
-                     y_scale.bandwidth * 0.72 / total >= 11
+                     y_scale.bandwidth * (total == 1 ? 1 : 0.72 / total) >= 11
                    else
                      bar_values.compact.all? { |text| TextMetrics.width(text, 11) <= x_scale.bandwidth * share }
                    end
@@ -1415,14 +1416,20 @@ module Inkplot
       if show_legend
         x, y = legend_position(builder.legend_options[:position], clip, legend_items.length, legend_width)
         x += y2_room if y2_scale && legend_beside
+        # A legend within the plot lies on top of the marks, on a background that keeps it readable.
+        target = legend_beside ? elements : marks
+        unless legend_beside
+          box = [[x - 6, y - 15], [x + legend_width - 2, y - 15], [x + legend_width - 2, y + (legend_items.length * 18) - 12], [x - 6, y + (legend_items.length * 18) - 12]]
+          target << { type: :polygon, class: "legend-background", points: box, fill: colors[:background], opacity: 0.8 }
+        end
         legend_items.each_with_index do |(label, color, type), index|
           current_y = y + (index * 18)
-          elements << if type == :band
-                        { type: :polygon, points: [[x, current_y - 9], [x + 16, current_y - 9], [x + 16, current_y + 1], [x, current_y + 1]], fill: color, opacity: 0.22 }
-                      else
-                        { type: :line, points: [[x, current_y - 4], [x + 16, current_y - 4]], stroke: color, width: 2 }
-                      end
-          elements << { type: :text, x: x + 22, y: current_y, text: label, fill: colors[:foreground], anchor: :start, size: 11 }
+          target << if type == :band
+                      { type: :polygon, points: [[x, current_y - 9], [x + 16, current_y - 9], [x + 16, current_y + 1], [x, current_y + 1]], fill: color, opacity: 0.22 }
+                    else
+                      { type: :line, points: [[x, current_y - 4], [x + 16, current_y - 4]], stroke: color, width: 2 }
+                    end
+          target << { type: :text, x: x + 22, y: current_y, text: label, fill: colors[:foreground], anchor: :start, size: 11 }
         end
       end
       Scene.new(width:, height:, background: colors[:background], clip:, marks:, elements:)
