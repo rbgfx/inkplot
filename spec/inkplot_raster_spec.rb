@@ -156,6 +156,24 @@ RSpec.describe "Inkplot PNG output" do
     Inkplot.config.font = previous_font
   end
 
+  it "fills the parts of a line like any other polygon" do
+    skip "tessel and glyphic are not on the load path" unless raster_dependencies?
+
+    require "tessel"
+    random = Random.new(1)
+    filler = Inkplot::Renderers::Raster::PathFiller
+    200.times do |index|
+      center, along, across = Array.new(3) { Array.new(2) { index.even? ? random.rand(-20.0..40.0) : random.rand(-40..80) / 2.0 } }
+      corners = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map { |a, b| center.zip(along, across).map { |middle, x, y| middle + (x * a) + (y * b) } }
+      corners = corners.first(3) if (index % 3).zero?
+      clip = [3, 2, 25, 17] if (index % 4) < 2
+      fast, slow = Array.new(2) { Tessel::Image.new(30, 20, fill: "#ffffff") }
+      filler.convex(fast, corners, [200, 40, 90, 120].pack("C4"), clip:)
+      filler.fill(slow, corners, [200, 40, 90, 120], clip:)
+      expect(fast.bytes == slow.bytes).to be(true), "#{corners.inspect} clip=#{clip.inspect}"
+    end
+  end
+
   it "warns about characters that the built-in font does not have" do
     skip "tessel and glyphic are not on the load path" unless raster_dependencies?
 
