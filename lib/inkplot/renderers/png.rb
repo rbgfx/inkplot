@@ -17,7 +17,7 @@ module Inkplot
         scale = scale.to_i
         factor = scale * ANTIALIAS
         image = Tessel::Image.new(scene.width * factor, scene.height * factor)
-        warn "Inkplot PNG fallback font is ASCII-only; set Inkplot.config.font for Unicode text." if !Inkplot.config.font && (scene.elements + scene.marks).any? { |element| element[:type] == :text && element[:text].to_s.match?(/[^\x00-\x7F]/) }
+        warn_of_missing_characters(scene) unless Inkplot.config.font
         fonts = {}
         scene.elements.each { |element| draw(image, element, factor, fonts:) }
 
@@ -185,6 +185,13 @@ module Inkplot
         image.blit(mask, x + sx, y + sy, sx:, sy:, w: [mask.width, right - x].min - sx, h: [mask.height, bottom - y].min - sy)
       end
       private_class_method :blit_mask
+
+      def warn_of_missing_characters(scene)
+        texts = (scene.elements + scene.marks).filter_map { |element| element[:text].to_s.unicode_normalize if element[:type] == :text && !element[:text].to_s.ascii_only? }
+        missing = texts.join.gsub(/\p{C}/, "").each_char.uniq.reject { |character| Glyphic.default.glyph?(character) }
+        warn "Inkplot draws ? for #{missing.first(10).join(" ")} in PNG files; set Inkplot.config.font to a font with these characters." if missing.any?
+      end
+      private_class_method :warn_of_missing_characters
 
       def text_mask(string, size, factor, pixels, fonts)
         if Inkplot.config.font
