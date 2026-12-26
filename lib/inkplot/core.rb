@@ -653,7 +653,7 @@ module Inkplot
       require "glyphic"
       if Inkplot.config.font
         @fonts ||= {}
-        return @fonts[[Inkplot.config.font, size]] ||= Glyphic.load(Inkplot.config.font, size: size)
+        return @fonts[[Inkplot.config.font, size]] ||= Glyphic.load(Inkplot.config.font, size: size, antialias: true)
       end
 
       Glyphic.default

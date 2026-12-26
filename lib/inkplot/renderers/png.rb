@@ -202,7 +202,7 @@ module Inkplot
       def text_mask(string, size, factor, pixels, fonts)
         if Inkplot.config.font
           font_size = [1, (size * factor).round].max
-          font = fonts[[Inkplot.config.font, font_size]] ||= Glyphic.load(Inkplot.config.font, size: font_size)
+          font = fonts[[Inkplot.config.font, font_size]] ||= Glyphic.load(Inkplot.config.font, size: font_size, antialias: true)
           width, height = font.measure(string)
           mask = Tessel::Image.new([1, width].max, [1, height].max)
           font.draw(mask, 0, 0, string, color: pixels)

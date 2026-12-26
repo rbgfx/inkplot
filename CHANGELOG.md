@@ -11,6 +11,7 @@
 - Warn when bars cover each other, because their name is in the data more than once.
 - Separate the thousands of values from 10,000 in the charts of the `inkplot` command.
 - Draw CSV files with many rows in about 20% less time in the `inkplot` command.
+- Draw the letters of `config.font` in PNG files with smoother edges.
 
 ## [0.9.0] - 2026-12-26
 
