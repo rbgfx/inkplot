@@ -1,0 +1,154 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "json"
+require "optparse"
+require "inkplot"
+
+# Ctrl-C ends the command without a list of the methods that were running.
+trap("INT") { exit 130 }
+
+# Without a locale, as in cron jobs and containers, Ruby takes names and texts in UTF-8 for binary data.
+if Encoding.default_external == Encoding::US_ASCII
+  Encoding.default_external = Encoding::UTF_8
+  ARGV.map! { |argument| argument.dup.force_encoding(Encoding::UTF_8) }
+end
+
+TYPES = %w[line step area scatter bar box histogram heatmap pie].freeze
+TIME = %r{\A\s*\d{4}[-/]\d{1,2}([-/]\d{1,2}([T\s]+\d.*)?)?\s*\z}
+
+USAGE = <<~TEXT.freeze
+  usage: inkplot TYPE [FILE] [options]
+
+  TYPE is #{TYPES[0..-2].join(", ")}, or #{TYPES.last}. FILE is a CSV, TSV, or JSON file.
+  Without FILE, or with -, the command reads the standard input.
+
+TEXT
+
+# Returns the records of a table, which are hashes with the same keys.
+def read_records(path)
+  text = (path == "-" ? $stdin.read : File.binread(path)).dup.force_encoding(Encoding::UTF_8)
+  # Excel in Japanese saves CSV files in this encoding.
+  text = text.encode(Encoding::UTF_8, Encoding::Windows_31J) unless text.valid_encoding?
+  text = text.delete_prefix("\uFEFF")
+  return json_records(JSON.parse(text)) if text.lstrip.start_with?("[", "{")
+
+  begin
+    require "csv"
+  rescue LoadError
+    raise ArgumentError, "CSV files need the csv gem; install it with `gem install csv`"
+  end
+  CSV.parse(text, headers: true, converters: :numeric, skip_blanks: true, col_sep: text.lines.first.to_s.include?("\t") ? "\t" : ",").map(&:to_h)
+end
+
+def json_records(data)
+  if data.is_a?(Hash) && data.any? && data.values.all?(Array)
+    length = data.values.map(&:length).max
+    return Array.new(length) { |index| data.transform_values { |values| values[index] } }
+  end
+  return data.map { |name, value| { "name" => name, "value" => value } } if data.is_a?(Hash)
+  return data if data.all?(Hash)
+
+  data.each_with_index.map { |value, index| { "index" => index, "value" => value } }
+end
+
+def numbers?(records, column) = records.any? { |record| Inkplot::Data.number(record[column]) }
+
+def chart(type, records, options)
+  columns = records.flat_map(&:keys).uniq
+  named = [options[:x], options[:color], options[:value], *options[:y]].compact
+  unknown = named - columns
+  raise ArgumentError, "there is no column #{unknown.first}; the columns are #{columns.join(", ")}" if unknown.any?
+
+  numeric = columns.select { |column| numbers?(records, column) }
+  text = named.empty? ? "no column has numbers" : "column #{options[:y]&.first} has no numbers"
+  size = options.slice(:width, :height, :theme)
+  labels = options.slice(:title, :x_label, :y_label)
+  marks = options.slice(:stacked, :horizontal)
+
+  if type == "heatmap"
+    keys = options.values_at(:x, :y, :value)
+    if keys.any?
+      raise ArgumentError, "a heatmap of records needs -x, -y, and --value" unless keys.all?
+
+      return Inkplot.heatmap(records, x: keys[0], y: options[:y].first, value: keys[2], x_label: keys[0], y_label: options[:y].first, **size, **labels)
+    end
+    rows = records.to_h { |record| [record[columns.first], record.slice(*(numeric - [columns.first]))] }
+    return Inkplot.heatmap(rows, **size, **labels)
+  end
+
+  # Without -x, the first column names the values, unless the type needs no names.
+  x = options[:x] || (%w[box histogram].include?(type) ? nil : columns.first)
+  ys = options[:y] || (numeric - [x, options[:color]])
+  raise ArgumentError, text if ys.empty? || ys.none? { |column| numeric.include?(column) }
+
+  return Inkplot.pie(records, x:, y: ys.first, **size, **options.slice(:title)) if type == "pie"
+
+  names = [x, (ys.first if ys.one?)]
+  names.reverse! if type == "histogram"
+  Inkplot.plot(**size, x_label: names[0], y_label: names[1], **labels) do |plot|
+    if type == "histogram"
+      ys.each { |y| plot.histogram(records.map { |record| record[y] }, bins: options[:bins] || :auto, label: y) }
+    elsif type == "box"
+      boxes = x ? records.group_by { |record| record[x] }.transform_values { |group| group.map { |record| record[ys.first] } } : ys.to_h { |y| [y, records.map { |record| record[y] }] }
+      plot.box(boxes, **marks.slice(:horizontal))
+    else
+      plot.x_axis(type: :time) if type != "bar" && records.all? { |record| record[x].is_a?(String) && record[x].match?(TIME) }
+      groups = options[:color] ? records.group_by { |record| record[options[:color]] } : { nil => records }
+      groups.each do |group, rows|
+        ys.each { |y| plot.public_send(type, rows, x:, y:, label: [group, (y if ys.length > 1 || group.nil?)].compact.join(" "), **marks) }
+      end
+    end
+  end
+end
+
+options = {}
+output = "chart.svg"
+parser = OptionParser.new(USAGE) do |opts|
+  opts.on("-x", "--x COLUMN", String, "Column of the positions or names; the first one by default") { |value| options[:x] = value }
+  opts.on("-y", "--y COLUMN,...", Array, "Columns of the values; all with numbers by default") { |value| options[:y] = value }
+  opts.on("-c", "--color COLUMN", String, "Draw each value of this column in its own color") { |value| options[:color] = value }
+  opts.on("--value COLUMN", String, "Column of the cells in a heatmap") { |value| options[:value] = value }
+  opts.on("-o", "--output FILE", "SVG or PNG file; chart.svg by default") { |value| output = value }
+  opts.on("-t", "--title TEXT") { |value| options[:title] = value }
+  opts.on("--x-label TEXT") { |value| options[:x_label] = value }
+  opts.on("--y-label TEXT") { |value| options[:y_label] = value }
+  opts.on("--size WxH", /\A(\d+)x(\d+)\z/, "640x360 by default") { |_, width, height| options.update(width: width.to_i, height: height.to_i) }
+  opts.on("--theme THEME", %i[light dark], "light or dark") { |value| options[:theme] = value }
+  opts.on("--stacked", "Put bars or areas on top of each other") { options[:stacked] = true }
+  opts.on("--horizontal", "Draw bars or boxes from left to right") { options[:horizontal] = true }
+  opts.on("--bins N", Integer, "Number of bars in a histogram") { |value| options[:bins] = value }
+  opts.on("--font FONT", "Font file, or name of an installed font, for PNG files") { |value| Inkplot.config.font = value }
+  opts.on("--version") do
+    puts Inkplot::VERSION
+    exit
+  end
+  opts.on("-h", "--help") do
+    puts opts
+    exit
+  end
+end
+
+begin
+  parser.parse!(ARGV)
+  type, path, extra = ARGV
+  if type.nil?
+    warn parser
+    exit 1
+  end
+  raise ArgumentError, "unknown type: #{type}; use #{TYPES.join(", ")}" unless TYPES.include?(type)
+  raise ArgumentError, "unexpected argument: #{extra}" if extra
+
+  records = read_records(path || "-")
+  raise ArgumentError, "the data have no rows" if records.empty?
+
+  puts chart(type, records, options).save(output)
+rescue OptionParser::ParseError, ArgumentError, SystemCallError, EncodingError, JSON::ParserError, LoadError => e
+  warn "inkplot: #{e.message.sub(/ @ \w+(?= - )/, "")}"
+  exit 1
+rescue StandardError => e
+  raise unless defined?(CSV::MalformedCSVError) && e.is_a?(CSV::MalformedCSVError)
+
+  warn "inkplot: #{e.message}"
+  exit 1
+end

@@ -43,6 +43,21 @@ end
 svg = chart.to_svg
 ```
 
+## Command
+
+`inkplot` draws a CSV, TSV, or JSON file:
+
+```sh
+inkplot line temperatures.csv -t "Temperature" -o temperatures.svg
+inkplot bar sales.csv -x quarter -y revenue,costs --stacked -o sales.png
+inkplot scatter measurements.csv -x weight -y height -c species
+curl -s https://example.com/data.json | inkplot histogram -y duration --bins 20
+```
+
+The types are `line`, `step`, `area`, `scatter`, `bar`, `box`, `histogram`, `heatmap`, and `pie`. The first column gives the positions or names, and all other columns with numbers give the values. `-x` and `-y` choose other columns. Dates such as `2026-11-30` get a time axis. PNG files need the gems in [PNG output](#png-output). `inkplot --help` lists all options.
+
+## Builder options
+
 `points: true` in `line` and `step` puts a dot on each value. In SVG, the tooltip of a dot shows the value.
 
 The legend is beside the plot with `position: :top_right`, the default, or `:bottom_right`. It is drawn over the plot with `:top_left`, `:top`, `:bottom_left`, or `:bottom`. Charts with one labeled series have no legend.
