@@ -39,6 +39,20 @@ RSpec.describe Inkplot do
       expect(texts("chart.svg")).to include("red", "blue", "x", "y")
     end
 
+    it "draws logarithmic axes and axes with given ends" do
+      File.write("times.csv", "n,array,hash\n1,0.01,0.1\n100,3,0.1\n10000,20000,0.2\n")
+
+      expect(inkplot("line", "times.csv", "--log", "--log-x")).to eq(["chart.svg\n", 0])
+      expect(texts("chart.svg")).to include("0.01", "0.1", "1", "10", "1,000", "10,000")
+      expect(inkplot("bar", "times.csv", "-y", "array", "--horizontal", "--log").last).to eq(0)
+      expect(texts("chart.svg")).to include("0.01", "1,000")
+      expect(inkplot("line", "times.csv", "-y", "hash", "--min", "0", "--max", "0.8").last).to eq(0)
+      expect(texts("chart.svg")).to include("0", "0.8")
+      expect(inkplot("bar", "times.csv", "--log", "--stacked")).to eq(["inkplot: --stacked and --log do not work together\n", 1])
+      expect(inkplot("line", "--log-x", input: "day,x\n2026-01-01,3\n")).to eq(["inkplot: --log-x needs a column with numbers; day has none\n", 1])
+      expect(inkplot("bar", "times.csv", "--log-x")).to eq(["inkplot: bar charts do not use --log-x\n", 1])
+    end
+
     it "reads JSON records, values, and columns" do
       ['{"Ruby": 3, "C": 1}', '[{"name": "Ruby", "size": 3}, {"name": "C", "size": 1}]', '{"name": ["Ruby", "C"], "size": [3, 1]}'].each do |json|
         expect(inkplot("pie", input: json).last).to eq(0)

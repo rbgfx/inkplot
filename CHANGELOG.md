@@ -5,6 +5,7 @@
 - Read `14,047,594` and `7.5%` as numbers in the `inkplot` command, tables with semicolons and decimal commas, and tables without a row of names.
 - Put the names of the columns on the right axes with `--horizontal`. They were swapped.
 - Add `--show-values`, `--points`, and `--trend` to the `inkplot` command.
+- Add `--log`, `--log-x`, `--min`, and `--max` to the `inkplot` command, for logarithmic axes and the ends of the axis for the values.
 - Draw the column that `inkplot histogram -x` names. It drew all other columns.
 - Reject options of the `inkplot` command that a type of chart does not use, such as `--stacked` for a pie. They had no effect.
 - Draw the sum, the mean, or the count of rows with the same name with `--combine` in the `inkplot` command. A bar chart showed only the highest of them, and now asks for the option.

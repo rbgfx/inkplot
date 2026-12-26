@@ -52,10 +52,11 @@ inkplot line temperatures.csv -t "Temperature" -o temperatures.svg
 inkplot bar sales.csv -x quarter -y revenue,costs --stacked -o sales.png
 inkplot bar orders.csv -x city -y price --combine sum
 inkplot scatter measurements.csv -x weight -y height -c species
+inkplot line benchmark.csv --log --log-x --points
 curl -s https://example.com/data.json | inkplot histogram -y duration --bins 20
 ```
 
-The types are `line`, `step`, `area`, `scatter`, `bar`, `box`, `histogram`, `heatmap`, and `pie`. The first column gives the positions or names, and all other columns with numbers give the values. `-x` and `-y` choose other columns. Dates such as `2026-11-30` get a time axis, and `14,047,594` and `7.5%` are numbers. PNG files need the gems in [PNG output](#png-output). `inkplot --help` lists all options.
+The types are `line`, `step`, `area`, `scatter`, `bar`, `box`, `histogram`, `heatmap`, and `pie`. The first column gives the positions or names, and all other columns with numbers give the values. `-x` and `-y` choose other columns. Dates such as `2026-11-30` get a time axis, and `14,047,594` and `7.5%` are numbers. `--log` and `--log-x` make logarithmic axes, and `--min` and `--max` set the ends of the axis for the values. PNG files need the gems in [PNG output](#png-output). `inkplot --help` lists all options.
 
 ## Builder options
 
