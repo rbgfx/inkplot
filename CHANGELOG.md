@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+- Read `14,047,594` and `7.5%` as numbers in the `inkplot` command, tables with semicolons and decimal commas, and tables without a row of names.
+- Put the names of the columns on the right axes with `--horizontal`. They were swapped.
+- Separate the thousands of values from 10,000 in the charts of the `inkplot` command.
+- Draw CSV files with many rows in about 20% less time in the `inkplot` command.
+
 ## [0.9.0] - 2026-12-26
 
 - Add the `inkplot` command, which draws CSV, TSV, and JSON files, as in `inkplot line temperatures.csv -o temperatures.svg`.

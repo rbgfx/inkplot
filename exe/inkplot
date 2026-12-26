@@ -38,7 +38,32 @@ def read_records(path)
   rescue LoadError
     raise ArgumentError, "CSV files need the csv gem; install it with `gem install csv`"
   end
-  CSV.parse(text, headers: true, converters: :numeric, skip_blanks: true, col_sep: text.lines.first.to_s.include?("\t") ? "\t" : ",").map(&:to_h)
+  first = text.each_line.first.to_s
+  separator = [",", "\t", ";"].max_by { |character| first.count(character) }
+  names, *rows = CSV.parse(text, skip_blanks: true, strip: " ", col_sep: separator)
+  return [] if names.nil?
+
+  # The first row of a table without names has only numbers.
+  if names.all? { |name| read_number(name.to_s, separator) }
+    rows.unshift(names)
+    names = []
+  end
+  names = Array.new([names.length, *rows.map(&:length)].max) { |index| names[index] || "column #{index + 1}" }
+  rows.map { |row| names.zip(row.map { |field| field && (read_number(field, separator) || field) }).to_h }
+end
+
+# Reads 12, 1.5, 14,047,594, and 7.5%. Where semicolons separate the columns, a comma starts the decimals.
+def read_number(field, separator)
+  number = Integer(field, 10, exception: false) || Float(field, exception: false)
+  return number if number
+
+  plain = field.delete_suffix("%")
+  if separator == ";"
+    plain = plain.sub(",", ".")
+  elsif plain.match?(/\A[-+]?\d{1,3}(,\d{3})+(\.\d+)?\z/)
+    plain = plain.delete(",")
+  end
+  Float(plain, exception: false)
 end
 
 def json_records(data)
@@ -85,7 +110,7 @@ def chart(type, records, options)
   return Inkplot.pie(records, x:, y: ys.first, **size, **options.slice(:title)) if type == "pie"
 
   names = [x, (ys.first if ys.one?)]
-  names.reverse! if type == "histogram"
+  names.reverse! if type == "histogram" || options[:horizontal]
   Inkplot.plot(**size, x_label: names[0], y_label: names[1], **labels) do |plot|
     if type == "histogram"
       ys.each { |y| plot.histogram(records.map { |record| record[y] }, bins: options[:bins] || :auto, label: y) }
@@ -93,6 +118,8 @@ def chart(type, records, options)
       boxes = x ? records.group_by { |record| record[x] }.transform_values { |group| group.map { |record| record[ys.first] } } : ys.to_h { |y| [y, records.map { |record| record[y] }] }
       plot.box(boxes, **marks.slice(:horizontal))
     else
+      values = ys.flat_map { |y| records.filter_map { |record| Inkplot::Data.number(record[y]) } }
+      plot.public_send(options[:horizontal] ? :x_axis : :y_axis, format: :thousands) if values.minmax.any? { |value| value.abs >= 10_000 }
       plot.x_axis(type: :time) if type != "bar" && records.all? { |record| record[x].is_a?(String) && record[x].match?(TIME) }
       groups = options[:color] ? records.group_by { |record| record[options[:color]] } : { nil => records }
       groups.each do |group, rows|
