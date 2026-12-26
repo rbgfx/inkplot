@@ -4,6 +4,7 @@
 
 - Draw pie charts with `Inkplot.pie`, and rings with `hole: 0.6`.
 - Write PNG files of scatter charts about 25% faster. With a Tessel newer than 0.6.0, area charts take a fifth of the time.
+- Name the valid values when an option has an unknown one.
 
 ## [0.8.0] - 2026-12-26
 

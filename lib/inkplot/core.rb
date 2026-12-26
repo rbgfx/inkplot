@@ -838,7 +838,7 @@ module Inkplot
 
     def add(type, points, label: nil, color: nil, **options)
       type = type.to_sym
-      raise ArgumentError, "unsupported chart mark: #{type}" unless MARK_OPTIONS.key?(type)
+      raise ArgumentError, "unsupported chart mark: #{type}; use #{MARK_OPTIONS.keys.join(", ")}" unless MARK_OPTIONS.key?(type)
       raise ArgumentError, "a heatmap cannot share its chart with other marks" if @series.any? { |item| item.type == :heatmap } || (type == :heatmap && @series.any?)
       raise ArgumentError, "error bars need a line, scatter, or bar mark" if options[:error]
 
