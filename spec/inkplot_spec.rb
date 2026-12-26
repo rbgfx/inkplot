@@ -95,6 +95,20 @@ RSpec.describe Inkplot do
       end
     end
 
+    it "combines the rows with the same name" do
+      table = "city,kind,sales\nTokyo,a,5\nOsaka,a,3\nTokyo,b,2\nTokyo,a,4\nOsaka,b,\n"
+      values = lambda do |*options|
+        expect(inkplot(*options, input: table).last).to eq(0)
+        File.read("chart.svg").scan(%r{<title>(.*?)</title>}m).flatten.map { |title| title.tr("\n", " ") }
+      end
+      expect(values.call("bar", "--combine", "sum")).to eq(["sales Tokyo: 11", "sales Osaka: 3"])
+      expect(values.call("bar", "-c", "kind", "--combine", "mean")).to eq(["a Tokyo: 4.5", "a Osaka: 3", "b Tokyo: 2"])
+      expect(values.call("bar", "--combine", "count")).to eq(["count Tokyo: 3", "count Osaka: 2"])
+      expect(values.call("pie", "--combine", "sum")).to eq(["Tokyo: 11 (79%)", "Osaka: 3 (21%)"])
+      expect(inkplot("bar", input: table)).to eq(["inkplot: Tokyo is in more than one row; add --combine sum, mean, or count\n", 1])
+      expect(inkplot("bar", "-x", "city", "--combine", "count", input: "city\nTokyo\nTokyo\n").last).to eq(0)
+    end
+
     it "names the axes of horizontal bars" do
       bottom = lambda do |*options|
         inkplot("bar", *options, input: "city,people\nTokyo,3\n")

@@ -50,6 +50,7 @@ svg = chart.to_svg
 ```sh
 inkplot line temperatures.csv -t "Temperature" -o temperatures.svg
 inkplot bar sales.csv -x quarter -y revenue,costs --stacked -o sales.png
+inkplot bar orders.csv -x city -y price --combine sum
 inkplot scatter measurements.csv -x weight -y height -c species
 curl -s https://example.com/data.json | inkplot histogram -y duration --bins 20
 ```
