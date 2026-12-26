@@ -174,6 +174,16 @@ RSpec.describe "Inkplot PNG output" do
     end
   end
 
+  it "draws lines and points in a color whose bytes start like a hexadecimal color" do
+    skip "tessel and glyphic are not on the load path" unless raster_dependencies?
+
+    image = Inkplot.plot do |plot|
+      plot.line([1, 2, 3], [1, 1, 1], color: "#234567")
+      plot.scatter([1, 2, 3], [2, 2, 2], color: "#234567")
+    end.to_image
+    expect(image.bytes.unpack("N*").count(0x234567FF)).to be > 500
+  end
+
   it "warns about characters that the built-in font does not have" do
     skip "tessel and glyphic are not on the load path" unless raster_dependencies?
 

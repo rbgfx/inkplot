@@ -70,6 +70,12 @@ module Inkplot
       end
       private_class_method :color
 
+      # Tessel reads a color faster from its bytes. Before 0.3.0, it took bytes that start like "#" for a color name.
+      def packed(channels)
+        channels.first == "#".ord ? channels : channels.pack("C4").freeze
+      end
+      private_class_method :packed
+
       def draw(image, element, factor, fonts:, clip: nil)
         case element[:type]
         when :rect
@@ -127,7 +133,7 @@ module Inkplot
       private_class_method :circle
 
       def circle_pixels(image, cx, cy, radius, pixels, clip = nil)
-        pixels = pixels.pack("C4").freeze
+        pixels = packed(pixels)
         top = [0, (cy - radius).floor].max
         bottom = [image.height - 1, (cy + radius).ceil].min
         if clip
@@ -387,7 +393,7 @@ module Inkplot
           points = Raster.thin(points) unless element[:dash]
           width = (element[:width] || 1) * factor
           color = PNG.send(:color, element[:stroke])
-          rgba = color.pack("C4").freeze
+          rgba = PNG.send(:packed, color)
           inside = PNG.send(:scaled_clip, clip)
           segments = element[:dash] ? dashed(points, 5 * factor, 4 * factor) : points.each_cons(2).to_a
           segments.each do |first, last|
