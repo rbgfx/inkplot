@@ -34,6 +34,13 @@ RSpec.describe Inkplot do
       expect(texts("chart.svg")).not_to include("Tokyo")
     end
 
+    it "writes a PNG to the standard output" do
+      root = File.expand_path("..", __dir__)
+      output, status = Open3.capture2(RbConfig.ruby, "-I#{root}/lib", "#{root}/exe/inkplot", "line", "--size", "200x150", "-o", "-", stdin_data: "a,b\n1,2\n2,3\n", binmode: true)
+      image = Tessel::PNG.decode(output)
+      expect([image.width, image.height, status.exitstatus, Dir.children(".")]).to eq([200, 150, 0, []])
+    end
+
     it "groups records by a column" do
       expect(inkplot("scatter", "-c", "kind", input: "x\ty\tkind\n1\t2\tred\n2\t3\tblue\n").last).to eq(0)
       expect(texts("chart.svg")).to include("red", "blue", "x", "y")

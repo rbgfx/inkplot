@@ -164,7 +164,7 @@ parser = OptionParser.new(USAGE) do |opts|
   opts.on("-y", "--y COLUMN,...", Array, "Columns of the values; all with numbers by default") { |value| options[:y] = value }
   opts.on("-c", "--color COLUMN", String, "Draw each value of this column in its own color") { |value| options[:color] = value }
   opts.on("--value COLUMN", String, "Column of the cells in a heatmap") { |value| options[:value] = value }
-  opts.on("-o", "--output FILE", "SVG or PNG file; chart.svg by default") { |value| output = value }
+  opts.on("-o", "--output FILE", "SVG or PNG file, or - for a PNG on the standard output; chart.svg by default") { |value| output = value }
   opts.on("-t", "--title TEXT") { |value| options[:title] = value }
   opts.on("--x-label TEXT") { |value| options[:x_label] = value }
   opts.on("--y-label TEXT") { |value| options[:y_label] = value }
@@ -209,7 +209,8 @@ begin
   records = read_records(path || "-")
   raise ArgumentError, "the data have no rows" if records.empty?
 
-  puts chart(type, records, options).save(output)
+  chart = chart(type, records, options)
+  output == "-" ? $stdout.binmode.write(chart.to_png) : puts(chart.save(output))
 rescue OptionParser::ParseError, ArgumentError, SystemCallError, EncodingError, JSON::ParserError, LoadError => e
   warn "inkplot: #{e.message.sub(/ @ \w+(?= - )/, "")}"
   exit 1
