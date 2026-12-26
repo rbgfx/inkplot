@@ -5,6 +5,8 @@
 - Read `14,047,594` and `7.5%` as numbers in the `inkplot` command, tables with semicolons and decimal commas, and tables without a row of names.
 - Put the names of the columns on the right axes with `--horizontal`. They were swapped.
 - Add `--show-values`, `--points`, and `--trend` to the `inkplot` command.
+- Draw the column that `inkplot histogram -x` names. It drew all other columns.
+- Reject options of the `inkplot` command that a type of chart does not use, such as `--stacked` for a pie. They had no effect.
 - Separate the thousands of values from 10,000 in the charts of the `inkplot` command.
 - Draw CSV files with many rows in about 20% less time in the `inkplot` command.
 

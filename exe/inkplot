@@ -14,13 +14,17 @@ if Encoding.default_external == Encoding::US_ASCII
   ARGV.map! { |argument| argument.dup.force_encoding(Encoding::UTF_8) }
 end
 
-TYPES = %w[line step area scatter bar box histogram heatmap pie].freeze
+# The options that only some types take.
+TYPES = {
+  "line" => %i[color points], "step" => %i[color points], "area" => %i[color stacked], "scatter" => %i[color trend],
+  "bar" => %i[color stacked horizontal show_values], "box" => %i[horizontal], "histogram" => %i[bins], "heatmap" => %i[value], "pie" => []
+}.freeze
 TIME = %r{\A\s*\d{4}[-/]\d{1,2}([-/]\d{1,2}([T\s]+\d.*)?)?\s*\z}
 
 USAGE = <<~TEXT.freeze
   usage: inkplot TYPE [FILE] [options]
 
-  TYPE is #{TYPES[0..-2].join(", ")}, or #{TYPES.last}. FILE is a CSV, TSV, or JSON file.
+  TYPE is #{TYPES.keys[0..-2].join(", ")}, or #{TYPES.keys.last}. FILE is a CSV, TSV, or JSON file.
   Without FILE, or with -, the command reads the standard input.
 
 TEXT
@@ -102,6 +106,7 @@ def chart(type, records, options)
     return Inkplot.heatmap(rows, **size, **labels)
   end
 
+  options = options.except(:x).merge(y: options[:y] || [options[:x]]) if type == "histogram" && options[:x]
   # Without -x, the first column names the values, unless the type needs no names.
   x = options[:x] || (%w[box histogram].include?(type) ? nil : columns.first)
   ys = options[:y] || (numeric - [x, options[:color]])
@@ -116,7 +121,7 @@ def chart(type, records, options)
       ys.each { |y| plot.histogram(records.map { |record| record[y] }, bins: options[:bins] || :auto, label: y) }
     elsif type == "box"
       boxes = x ? records.group_by { |record| record[x] }.transform_values { |group| group.map { |record| record[ys.first] } } : ys.to_h { |y| [y, records.map { |record| record[y] }] }
-      plot.box(boxes, **marks.slice(:horizontal))
+      plot.box(boxes, **marks)
     else
       values = ys.flat_map { |y| records.filter_map { |record| Inkplot::Data.number(record[y]) } }
       plot.public_send(options[:horizontal] ? :x_axis : :y_axis, format: :thousands) if values.minmax.any? { |value| value.abs >= 10_000 }
@@ -166,7 +171,10 @@ begin
     warn parser
     exit 1
   end
-  raise ArgumentError, "unknown type: #{type}; use #{TYPES.join(", ")}" unless TYPES.include?(type)
+  raise ArgumentError, "unknown type: #{type}; use #{TYPES.keys.join(", ")}" unless TYPES.key?(type)
+
+  useless = (options.keys & TYPES.values.flatten) - TYPES[type]
+  raise ArgumentError, "#{type} charts do not use --#{useless.first.to_s.tr("_", "-")}" if useless.any?
   raise ArgumentError, "unexpected argument: #{extra}" if extra
 
   records = read_records(path || "-")

@@ -83,7 +83,16 @@ RSpec.describe Inkplot do
       expect(File.read("chart.svg")).to include("R²")
       expect(inkplot("line", "--points", input: table).last).to eq(0)
       expect(File.read("chart.svg").scan("<circle").length).to eq(3)
-      expect(inkplot("line", "--trend", input: table)).to match([/\Ainkplot: line has no option :trend/, 1])
+      expect(inkplot("line", "--trend", input: table)).to eq(["inkplot: line charts do not use --trend\n", 1])
+      expect(inkplot("pie", "--show-values", input: table)).to eq(["inkplot: pie charts do not use --show-values\n", 1])
+    end
+
+    it "draws the histogram of the column that -x or -y names" do
+      %w[-x -y].each do |option|
+        expect(inkplot("histogram", option, "a", input: "a,b\n1,20\n2,30\n3,70\n").last).to eq(0)
+        expect(texts("chart.svg")).to include("a")
+        expect(texts("chart.svg")).not_to include("b", "20")
+      end
     end
 
     it "names the axes of horizontal bars" do
