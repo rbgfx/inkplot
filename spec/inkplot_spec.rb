@@ -60,6 +60,34 @@ RSpec.describe Inkplot do
       expect(texts("chart.svg")).to include("年", "売上", "推移", "2025")
     end
 
+    it "reads numbers as people write them" do
+      { "city,people,share\nTokyo,\"14,047,594\",11.1%\nOsaka,\"8,837,685\",7%\n" => ["Tokyo: 14047594", "Osaka: 8837685"],
+        "city;people\nParis;2,5\nLyon; 0,5\n" => ["Paris: 2.5", "Lyon: 0.5"] }.each do |table, values|
+        expect(inkplot("bar", "-y", "people", input: table).last).to eq(0)
+        expect(File.read("chart.svg")).to include(*values)
+      end
+    end
+
+    it "separates the thousands of large values" do
+      expect(inkplot("bar", input: "a,b\nx,30000\ny,20000\n").last).to eq(0)
+      expect(texts("chart.svg")).to include("30,000")
+      expect(inkplot("bar", "--horizontal", input: "a,b\nx,30000\ny,20000\n").last).to eq(0)
+      expect(texts("chart.svg")).to include("30,000")
+    end
+
+    it "names the axes of horizontal bars" do
+      bottom = lambda do |*options|
+        inkplot("bar", *options, input: "city,people\nTokyo,3\n")
+        File.read("chart.svg")[%r{<text(?![^>]*rotate)[^>]*>(city|people)</text>}, 1]
+      end
+      expect([bottom.call, bottom.call("--horizontal")]).to eq(%w[city people])
+    end
+
+    it "keeps the first row of a table without names" do
+      expect(inkplot("line", input: "1,20\n2,30\n").last).to eq(0)
+      expect(texts("chart.svg")).to include("column 1", "column 2", "1", "20")
+    end
+
     it "explains mistakes" do
       table = "month,Tokyo\n1,2\n"
       expect(inkplot("lines", input: table)).to eq(["inkplot: unknown type: lines; use line, step, area, scatter, bar, box, histogram, heatmap, pie\n", 1])
