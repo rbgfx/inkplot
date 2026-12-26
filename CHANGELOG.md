@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.9.0] - 2026-12-26
 
 - Add the `inkplot` command, which draws CSV, TSV, and JSON files, as in `inkplot line temperatures.csv -o temperatures.svg`.
 - Draw pie charts with `Inkplot.pie`, and rings with `hole: 0.6`.
