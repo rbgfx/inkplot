@@ -16,8 +16,8 @@ end
 
 # The options that only some types take.
 TYPES = {
-  "line" => %i[color points], "step" => %i[color points], "area" => %i[color stacked], "scatter" => %i[color trend],
-  "bar" => %i[color stacked horizontal show_values], "box" => %i[horizontal], "histogram" => %i[bins], "heatmap" => %i[value], "pie" => []
+  "line" => %i[color combine points], "step" => %i[color combine points], "area" => %i[color combine stacked], "scatter" => %i[color trend],
+  "bar" => %i[color combine stacked horizontal show_values], "box" => %i[horizontal], "histogram" => %i[bins], "heatmap" => %i[value], "pie" => %i[combine]
 }.freeze
 TIME = %r{\A\s*\d{4}[-/]\d{1,2}([-/]\d{1,2}([T\s]+\d.*)?)?\s*\z}
 
@@ -83,6 +83,17 @@ end
 
 def numbers?(records, column) = records.any? { |record| Inkplot::Data.number(record[column]) }
 
+# Makes one record of all records with the same names.
+def combine(records, columns, ys, how)
+  records.group_by { |record| record.values_at(*columns) }.map do |names, group|
+    values = ys.to_h do |y|
+      numbers = group.filter_map { |record| Inkplot::Data.number(record[y]) }
+      [y, (numbers.sum / (how == :mean ? numbers.length : 1) if numbers.any?)]
+    end
+    columns.zip(names).to_h.merge(how == :count ? { "count" => group.length } : values)
+  end
+end
+
 def chart(type, records, options)
   columns = records.flat_map(&:keys).uniq
   named = [options[:x], options[:color], options[:value], *options[:y]].compact
@@ -110,13 +121,21 @@ def chart(type, records, options)
   # Without -x, the first column names the values, unless the type needs no names.
   x = options[:x] || (%w[box histogram].include?(type) ? nil : columns.first)
   ys = options[:y] || (numeric - [x, options[:color]])
+  names = [x, options[:color]].compact
+  if options[:combine]
+    records = combine(records, names, ys, options[:combine])
+    ys = numeric = ["count"] if options[:combine] == :count
+  elsif type == "pie" || (type == "bar" && !options[:stacked])
+    repeated = records.map { |record| record.values_at(*names) }.tally.find { |_, count| count > 1 }&.first
+    raise ArgumentError, "#{repeated.join(", ")} is in more than one row; add --combine sum, mean, or count" if repeated
+  end
   raise ArgumentError, text if ys.empty? || ys.none? { |column| numeric.include?(column) }
 
   return Inkplot.pie(records, x:, y: ys.first, **size, **options.slice(:title)) if type == "pie"
 
-  names = [x, (ys.first if ys.one?)]
-  names.reverse! if type == "histogram" || options[:horizontal]
-  Inkplot.plot(**size, x_label: names[0], y_label: names[1], **labels) do |plot|
+  axes = [x, (ys.first if ys.one?)]
+  axes.reverse! if type == "histogram" || options[:horizontal]
+  Inkplot.plot(**size, x_label: axes[0], y_label: axes[1], **labels) do |plot|
     if type == "histogram"
       ys.each { |y| plot.histogram(records.map { |record| record[y] }, bins: options[:bins] || :auto, label: y) }
     elsif type == "box"
@@ -147,6 +166,7 @@ parser = OptionParser.new(USAGE) do |opts|
   opts.on("--y-label TEXT") { |value| options[:y_label] = value }
   opts.on("--size WxH", /\A(\d+)x(\d+)\z/, "640x360 by default") { |_, width, height| options.update(width: width.to_i, height: height.to_i) }
   opts.on("--theme THEME", %i[light dark], "light or dark") { |value| options[:theme] = value }
+  opts.on("--combine HOW", %i[sum mean count], "Draw the sum, mean, or count of the rows with the same name") { |value| options[:combine] = value }
   opts.on("--stacked", "Put bars or areas on top of each other") { options[:stacked] = true }
   opts.on("--horizontal", "Draw bars or boxes from left to right") { options[:horizontal] = true }
   opts.on("--show-values", "Write the values on bars") { options[:show_values] = true }

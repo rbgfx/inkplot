@@ -7,6 +7,7 @@
 - Add `--show-values`, `--points`, and `--trend` to the `inkplot` command.
 - Draw the column that `inkplot histogram -x` names. It drew all other columns.
 - Reject options of the `inkplot` command that a type of chart does not use, such as `--stacked` for a pie. They had no effect.
+- Draw the sum, the mean, or the count of rows with the same name with `--combine` in the `inkplot` command. A bar chart showed only the highest of them, and now asks for the option.
 - Separate the thousands of values from 10,000 in the charts of the `inkplot` command.
 - Draw CSV files with many rows in about 20% less time in the `inkplot` command.
 
