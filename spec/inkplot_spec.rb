@@ -45,7 +45,8 @@ RSpec.describe Inkplot do
       File.write("sales.csv", "quarter,shop,web\nQ1,30000,10000\nQ2,20000,20000\n")
 
       expect(inkplot("bar", "sales.csv", "--percent", "--show-values")).to eq(["chart.svg\n", 0])
-      expect(texts("chart.svg")).to include("0%", "100%", "75%", "25%", "shop", "web")
+      expect(texts("chart.svg")).to include("0%", "100%", "shop", "web")
+      expect(File.read("chart.svg")).to include("Q1: 30000 (75%)", "Q1: 10000 (25%)")
       expect(inkplot("area", "--percent", "--max", "40", input: "x,a,b\n1,2,3\n2,3,4\n").last).to eq(0)
       expect(texts("chart.svg")).to include("40%")
       expect(texts("chart.svg")).not_to include("60%")
