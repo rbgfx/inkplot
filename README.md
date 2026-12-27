@@ -344,6 +344,27 @@ The [gallery](examples/gallery/README.md) contains 27 runnable examples. Regener
 ruby examples/gallery.rb
 ```
 
+### Animated charts
+
+[Flipbook](https://github.com/rbgfx/flipbook) turns charts into a GIF or APNG animation. Set the ends of both axes, so that they stay in place while the values change:
+
+```ruby
+require "flipbook"
+require "inkplot"
+
+random = Random.new(3)
+prices = 120.times.each_with_object([100.0]) { |_, list| list << list.last + random.rand(-3.0..3.4) }
+
+frames = (2..prices.length).step(4).map do |count|
+  Inkplot.plot(title: "Price", width: 480, height: 270) do |plot|
+    plot.x_axis(min: 0, max: prices.length)
+    plot.y_axis(min: 80, max: 130)
+    plot.line(prices.first(count))
+  end.to_image
+end
+Flipbook.write("prices.gif", frames, fps: 12)
+```
+
 ## API contracts
 
 - `to_svg` returns a standalone SVG string; `save` writes `.svg` or `.png` files. `to_png` returns PNG bytes and `to_image` returns a `Tessel::Image`.
