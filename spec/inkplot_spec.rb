@@ -24,6 +24,11 @@ RSpec.describe Inkplot do
 
     def texts(path) = File.read(path, encoding: "UTF-8").scan(%r{<text[^>]*>([^<]*)</text>}).flatten
 
+    it "prints its version and help" do
+      expect(inkplot("-v")).to eq(["#{Inkplot::VERSION}\n", 0])
+      expect(inkplot("help")).to eq(inkplot("--help"))
+    end
+
     it "draws all columns with numbers of a CSV file, or the chosen ones" do
       File.write("cities.csv", "\uFEFFmonth,Tokyo,note,Osaka\n2026-01,14,cold,9\n2026-02,16,,8\n")
 

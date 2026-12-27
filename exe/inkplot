@@ -304,7 +304,7 @@ parser = OptionParser.new(USAGE) do |opts|
   opts.on("--font FONT", "Font file, or name of an installed font; repeat it to add fonts for other characters") do |value|
     Inkplot.config.font = Inkplot.config.font ? [*Inkplot.config.font, value] : value
   end
-  opts.on("--version") do
+  opts.on("-v", "--version") do
     puts Inkplot::VERSION
     exit
   end
@@ -315,6 +315,7 @@ parser = OptionParser.new(USAGE) do |opts|
 end
 
 begin
+  ARGV[0] = "--help" if ARGV.first == "help"
   parser.parse!(ARGV)
   type, path, extra = ARGV
   if type.nil?
