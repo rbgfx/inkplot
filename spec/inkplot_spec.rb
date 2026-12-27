@@ -103,6 +103,23 @@ RSpec.describe Inkplot do
       end
     end
 
+    it "reads a JSON value from each line" do
+      expect(inkplot("pie", input: %({"name": "Ruby", "size": 3}\n\n{"name": "C", "size": 1}\n)).last).to eq(0)
+      expect(texts("chart.svg")).to eq(["Ruby (75%)", "C (25%)"])
+
+      message, status = inkplot("pie", input: %({"name": "Ruby", "size": 3}\n{"name": "C",\n))
+      expect([message, status]).to match([/\Ainkplot: line 2 is not valid JSON: /, 1])
+      expect(inkplot("pie", input: %({"name": "Ruby",\n"size":\n)).first).not_to include("is not valid JSON:")
+    end
+
+    it "reads the tables of Markdown and databases" do
+      ["| name | size |\n|:-----|-----:|\n| a \\| b | 3 |\n| C | 1 |\n", " name  | size \n-------+------\n a / b |    3\n C     |    1\n(2 rows)\n\n",
+       "+-------+------+\n| name  | size |\n+-------+------+\n| a / b |    3 |\n| C     |    1 |\n+-------+------+\n", "name|size\na / b|3\nC|1\n"].each do |table|
+        expect(inkplot("pie", input: table).last).to eq(0)
+        expect(texts("chart.svg")).to match([match(%r{\Aa [|/] b \(75%\)\z}), "C (25%)"])
+      end
+    end
+
     it "draws histograms, box plots, and heatmaps of a table" do
       table = "id,a,b\nr1,1,4\nr2,2,5\nr3,3,7\n"
       expect(%w[histogram box heatmap].map { |type| inkplot(type, "-o", "#{type}.svg", input: table).last }).to eq([0, 0, 0])
@@ -119,7 +136,8 @@ RSpec.describe Inkplot do
 
     it "reads numbers as people write them" do
       { "city,people,share\nTokyo,\"14,047,594\",11.1%\nOsaka,\"8,837,685\",7%\n" => ["Tokyo: 14047594", "Osaka: 8837685"],
-        "city;people\nParis;2,5\nLyon; 0,5\n" => ["Paris: 2.5", "Lyon: 0.5"] }.each do |table, values|
+        "city;people\nParis;2,5\nLyon; 0,5\n" => ["Paris: 2.5", "Lyon: 0.5"],
+        "city,people\nParis,\"$1,200\"\nLyon,-3 €\nOsaka,¥12\n" => ["Paris: 1200", "Lyon: -3", "Osaka: 12"] }.each do |table, values|
         expect(inkplot("bar", "-y", "people", input: table).last).to eq(0)
         expect(File.read("chart.svg")).to include(*values)
       end

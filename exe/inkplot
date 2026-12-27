@@ -21,12 +21,15 @@ TYPES = {
   "bar" => %i[color combine stacked percent horizontal show_values sort top log min max reverse], "box" => %i[horizontal log min max reverse], "histogram" => %i[bins], "heatmap" => %i[value], "pie" => %i[combine sort top]
 }.freeze
 MOST_FACETS = 36
+# The lines around the names and rows of a table in Markdown, or from psql or MySQL.
+BORDER = /\A[\s|+:-]+\z/
 TIME = %r{\A\s*\d{4}[-/]\d{1,2}([-/]\d{1,2}([T\s]+\d.*)?)?\s*\z}
 
 USAGE = <<~TEXT.freeze
   usage: inkplot TYPE [FILE] [options]
 
-  TYPE is #{TYPES.keys[0..-2].join(", ")}, or #{TYPES.keys.last}. FILE is a CSV, TSV, or JSON file.
+  TYPE is #{TYPES.keys[0..-2].join(", ")}, or #{TYPES.keys.last}. FILE is a CSV, TSV, JSON, or JSON Lines file,
+  or a table with | between the columns.
   Without FILE, or with -, the command reads the standard input.
 
 TEXT
@@ -39,16 +42,11 @@ def read_records(path)
   # Excel in Japanese saves CSV files in this encoding.
   text = text.encode(Encoding::UTF_8, Encoding::Windows_31J) unless text.valid_encoding?
   text = text.delete_prefix("\uFEFF")
-  return json_records(JSON.parse(text)) if text.lstrip.start_with?("[", "{")
+  return json_records(parse_json(text)) if text.lstrip.start_with?("[", "{")
 
-  begin
-    require "csv"
-  rescue LoadError
-    raise ArgumentError, "CSV files need the csv gem; install it with `gem install csv`"
-  end
-  first = text.each_line.first.to_s
-  separator = [",", "\t", ";"].max_by { |character| first.count(character) }
-  names, *rows = CSV.parse(text, skip_blanks: true, strip: " ", col_sep: separator)
+  first = text.each_line.find { |line| !line.match?(BORDER) }.to_s
+  separator = [",", "\t", ";", "|"].max_by { |character| first.count(character) }
+  names, *rows = separator == "|" ? table_rows(text, first) : csv_rows(text, separator)
   return [] if names.nil?
 
   # The first row of a table without names has only numbers.
@@ -60,18 +58,48 @@ def read_records(path)
   rows.map { |row| names.zip(row.map { |field| field && (read_number(field, separator) || field) }).to_h }
 end
 
-# Reads 12, 1.5, 14,047,594, and 7.5%. Where semicolons separate the columns, a comma starts the decimals.
+def csv_rows(text, separator)
+  require "csv"
+  CSV.parse(text, skip_blanks: true, strip: " ", col_sep: separator)
+rescue LoadError
+  raise ArgumentError, "CSV files need the csv gem; install it with `gem install csv`"
+end
+
+# Reads a table whose columns are separated by |, which may also be around it. psql writes the number of rows below.
+def table_rows(text, first)
+  framed = first.lstrip.start_with?("|")
+  text.each_line.reject { |line| line.match?(BORDER) || line.match?(/\A\(\d+ rows?\)\s*\z/) }.map do |line|
+    line = line.strip.delete_prefix("|").delete_suffix("|") if framed
+    line.split(/(?<!\\)\|/, -1).map { |field| field.strip.gsub("\\|", "|").then { |value| value unless value.empty? } }
+  end
+end
+
+# Reads 12, 1.5, 14,047,594, 7.5%, and $1,200. Where semicolons separate the columns, a comma starts the decimals.
 def read_number(field, separator)
   number = Integer(field, 10, exception: false) || Float(field, exception: false)
   return number if number
 
-  plain = field.delete_suffix("%")
+  plain = field.delete_suffix("%").sub(/\A([-+]?)\p{Sc}\s*/, '\1').sub(/\s*[\p{Sc}円]\z/, "")
   if separator == ";"
     plain = plain.sub(",", ".")
   elsif plain.match?(/\A[-+]?\d{1,3}(,\d{3})+(\.\d+)?\z/)
     plain = plain.delete(",")
   end
   Float(plain, exception: false)
+end
+
+# Reads JSON, or JSON Lines, which have a value on each line.
+def parse_json(text)
+  JSON.parse(text)
+rescue JSON::ParserError => error
+  lines = text.each_line.with_index(1).reject { |line, _| line.strip.empty? }
+  lines.map do |line, number|
+    JSON.parse(line)
+  rescue JSON::ParserError => e
+    raise error if number == lines.first.last
+
+    raise ArgumentError, "line #{number} is not valid JSON: #{e.message}"
+  end
 end
 
 def json_records(data)
