@@ -96,9 +96,11 @@ def combine(records, columns, ys, how)
   end
 end
 
-# The names with the largest sums first.
+# The names with the largest sums first, and names without a number last.
 def ranking(records, column, ys)
-  sums = records.group_by { |record| record[column] }.transform_values { |rows| rows.sum { |row| ys.sum { |y| Inkplot::Data.number(row[y]) || 0 } } }
+  sums = records.group_by { |record| record[column] }.transform_values do |rows|
+    rows.flat_map { |row| ys.filter_map { |y| Inkplot::Data.number(row[y]) } }.then { |numbers| numbers.any? ? numbers.sum : -Float::INFINITY }
+  end
   sums.keys.each_with_index.sort_by { |name, index| [-sums[name], index] }.map(&:first)
 end
 
@@ -137,7 +139,7 @@ def chart(type, records, options)
   raise ArgumentError, "there is no column #{unknown.first}; the columns are #{columns.join(", ")}" if unknown.any?
 
   numeric = columns.select { |column| numbers?(records, column) }
-  text = named.empty? ? "no column has numbers" : "column #{options[:y]&.first} has no numbers"
+  text = options[:y] ? "column #{options[:y].first} has no numbers" : "no #{"other " if named.any?}column has numbers"
   size = options.slice(:width, :height, :theme)
   labels = options.slice(:title, :x_label, :y_label)
   marks = options.slice(:stacked, :horizontal, :show_values, :points, :trend)
@@ -159,6 +161,8 @@ def chart(type, records, options)
   ys = options[:y] || (numeric - [x, options[:color]])
   names = [x, options[:color]].compact
   if options[:combine]
+    raise ArgumentError, "--combine cannot use column #{(names & ys).first} for both names and values" if options[:combine] != :count && names.intersect?(ys)
+
     records = combine(records, names, ys, options[:combine])
     ys = numeric = ["count"] if options[:combine] == :count
   elsif type == "pie" || (type == "bar" && !options[:stacked])

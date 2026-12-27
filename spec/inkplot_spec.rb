@@ -163,6 +163,8 @@ RSpec.describe Inkplot do
       expect(values.call("bar", "--combine", "count")).to eq(["count Tokyo: 3", "count Osaka: 2"])
       expect(values.call("pie", "--combine", "sum")).to eq(["Tokyo: 11 (79%)", "Osaka: 3 (21%)"])
       expect(inkplot("bar", input: table)).to eq(["inkplot: Tokyo is in more than one row; add --combine sum, mean, or count\n", 1])
+      expect(inkplot("bar", "-y", "sales", "-c", "sales", "--combine", "sum", input: table)).to eq(["inkplot: --combine cannot use column sales for both names and values\n", 1])
+      expect(inkplot("bar", "-x", "sales", input: table)).to eq(["inkplot: no other column has numbers\n", 1])
       expect(inkplot("bar", "-x", "city", "--combine", "count", input: "city\nTokyo\nTokyo\n").last).to eq(0)
     end
 
@@ -186,6 +188,8 @@ RSpec.describe Inkplot do
 
       expect(inkplot("pie", "--combine", "sum", "--top", "1", input: table).last).to eq(0)
       expect(File.read("chart.svg").scan(%r{<title>(.*?)</title>}m).flatten).to eq(["Osaka: 7 (47%)", "other: 8 (53%)"])
+      expect(inkplot("bar", "--top", "1", input: "city,sales\nNaha,\nKobe,-3\n").last).to eq(0)
+      expect(texts("chart.svg")).to include("Kobe")
       expect(inkplot("bar", "--top", "0", input: table)).to eq(["inkplot: --top needs a positive number\n", 1])
       expect(inkplot("bar", "--sort", "-f", "kind", input: table)).to eq(["inkplot: --sort and --facet do not work together\n", 1])
     end
