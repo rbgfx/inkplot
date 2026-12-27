@@ -195,7 +195,10 @@ module Inkplot
       def warn_of_missing_characters(scene)
         texts = (scene.elements + scene.marks).filter_map { |element| element[:text].to_s.unicode_normalize if element[:type] == :text && !element[:text].to_s.ascii_only? }
         missing = texts.join.gsub(/\p{C}/, "").each_char.uniq.reject { |character| Glyphic.default.glyph?(character) }
-        warn "Inkplot draws ? for #{missing.first(10).join(" ")} in PNG files; set Inkplot.config.font to a font with these characters." if missing.any?
+        return if missing.empty?
+
+        search = " Find one with: glyphic fonts --for '#{missing.first(10).join}'" if Glyphic.respond_to?(:system_fonts)
+        warn "Inkplot draws ? for #{missing.first(10).join(" ")} in PNG files; set Inkplot.config.font to a font with these characters.#{search}"
       end
       private_class_method :warn_of_missing_characters
 

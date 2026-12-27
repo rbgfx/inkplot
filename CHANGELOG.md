@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Name the command that lists fonts for the missing characters in the warning about them. It needs Glyphic 0.8.0.
 - Draw a moving average with `--average 7` in the `inkplot` command, which shows the trend of values that go up and down.
 - Put the largest bars or slices first with `--sort` in the `inkplot` command, and draw only the largest with `--top 10`.
 - Draw a stacked area with `:percent` whose only sum is zero, which failed with an error of Ruby.

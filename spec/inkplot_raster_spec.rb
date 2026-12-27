@@ -190,7 +190,7 @@ RSpec.describe "Inkplot PNG output" do
     previous_font = Inkplot.config.font
     Inkplot.config.font = nil
     unicode_chart = Inkplot.plot(title: "日本語 a日") { |plot| plot.line([0, 1], [1, 2]) }
-    expect { unicode_chart.to_png }.to output("Inkplot draws ? for 日 本 語 in PNG files; set Inkplot.config.font to a font with these characters.\n").to_stderr
+    expect { unicode_chart.to_png }.to output(/\AInkplot draws \? for 日 本 語 in PNG files; set Inkplot\.config\.font to a font with these characters\.( Find one with: glyphic fonts --for '日本語')?\n\z/).to_stderr
   ensure
     Inkplot.config.font = previous_font
   end
