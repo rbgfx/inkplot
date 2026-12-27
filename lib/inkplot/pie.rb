@@ -61,7 +61,7 @@ module Inkplot
       drawn = @points.each_with_index.select { |point, _index| point[:y].positive? }
       marks = drawn.map do |point, index|
         finish = start + (point[:y] / @total)
-        steps = ((finish - start) * 180).ceil
+        steps = [((finish - start) * 180).ceil, 1].max
         turns = (0..steps).map { |step| start + ((finish - start) * step / steps) }
         start = finish
         points = turns.map { |turn| place.call(turn, radius) } + (@hole.zero? ? [[center_x, center_y]] : turns.reverse.map { |turn| place.call(turn, radius * @hole) })

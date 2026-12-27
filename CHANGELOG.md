@@ -4,6 +4,7 @@
 
 - Draw a chart for each value of a column with `--facet COLUMN`. All of them have the same axes and colors, as with `shared: true` in `Inkplot.grid`.
 - Keep the labels of a time axis apart. They touched when the axis went on after the last label.
+- Draw a pie with a slice that is a trillion times smaller than the others. The SVG had `NaN` in place of numbers.
 - Draw the shares of a sum with `stacked: :percent` in `bar` and `area`, or `--percent` in the command. All bars are then equally long.
 - Write a PNG to the standard output with `inkplot … -o -`, for example for `| termvas view -`, which shows it in the terminal.
 - Read `14,047,594` and `7.5%` as numbers in the `inkplot` command, tables with semicolons and decimal commas, and tables without a row of names.

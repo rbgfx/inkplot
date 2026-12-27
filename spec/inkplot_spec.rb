@@ -1308,6 +1308,13 @@ RSpec.describe Inkplot do
       expect(image.bytes.unpack("N*").count(0xE69F00FF)).to be > (12 * 12) + 20
     end
 
+    it "draws slices that are too thin to see in a pie" do
+      svg = Inkplot.pie(%w[much little], [1e12, 1e-9]).to_svg
+
+      expect(svg.scan("pie-slice").length).to eq(2)
+      expect(svg).not_to include("NaN")
+    end
+
     it "explains values that a pie cannot show" do
       expect { Inkplot.pie({ a: 2, b: -1 }) }.to raise_error(ArgumentError, "a pie cannot show negative values")
       [{}, { a: 0 }, { a: nil }].each { |data| expect { Inkplot.pie(data) }.to raise_error(ArgumentError, "a pie needs a positive value") }
