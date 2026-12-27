@@ -152,6 +152,8 @@ RSpec.describe "Inkplot PNG output" do
 
     Inkplot.config.font = font_path
     expect(Tessel.decode(chart.to_png).width).to eq(chart.width)
+    unicode_chart = Inkplot.plot(title: "日 é") { |plot| plot.line([0, 1], [1, 2]) }
+    expect { unicode_chart.to_png }.to output(/\AInkplot draws boxes for 日 in PNG files; /).to_stderr
   ensure
     Inkplot.config.font = previous_font
   end

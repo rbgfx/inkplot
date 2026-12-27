@@ -17,7 +17,7 @@ module Inkplot
         scale = scale.to_i
         factor = scale * ANTIALIAS
         image = Tessel::Image.new(scene.width * factor, scene.height * factor)
-        warn_of_missing_characters(scene) unless Inkplot.config.font
+        warn_of_missing_characters(scene)
         fonts = {}
         scene.elements.each { |element| draw(image, element, factor, fonts:) }
 
@@ -194,11 +194,14 @@ module Inkplot
 
       def warn_of_missing_characters(scene)
         texts = (scene.elements + scene.marks).filter_map { |element| element[:text].to_s.unicode_normalize if element[:type] == :text && !element[:text].to_s.ascii_only? }
-        missing = texts.join.gsub(/\p{C}/, "").each_char.uniq.reject { |character| Glyphic.default.glyph?(character) }
+        return if texts.empty?
+
+        font = TextMetrics.font_for
+        missing = texts.join.gsub(/[\p{C}\p{M}\s]/, "").each_char.uniq.reject { |character| font.glyph?(character) }
         return if missing.empty?
 
         search = " Find one with: glyphic fonts --for '#{missing.first(10).join}'" if Glyphic.respond_to?(:system_fonts)
-        warn "Inkplot draws ? for #{missing.first(10).join(" ")} in PNG files; set Inkplot.config.font to a font with these characters.#{search}"
+        warn "Inkplot draws #{Inkplot.config.font ? "boxes" : "?"} for #{missing.first(10).join(" ")} in PNG files; set Inkplot.config.font to a font with these characters.#{search}"
       end
       private_class_method :warn_of_missing_characters
 
