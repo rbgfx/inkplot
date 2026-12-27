@@ -655,6 +655,9 @@ RSpec.describe Inkplot do
     expect { Inkplot.plot { |plot| plot.hline(Float::INFINITY) } }.to raise_error(ArgumentError, /finite and numeric/)
     expect { Inkplot.plot { |plot| plot.line([1], [2], color: :azur) } }.to raise_error(ArgumentError, /CSS color/)
     expect(Inkplot.line([1, 2], [2, 3], color: "SteelBlue").to_svg).to include('stroke="SteelBlue"')
+    expect(Inkplot.line([1, 2], [2, 3], color: [70, 130, 180]).to_svg).to include('stroke="#4682B4"')
+    expect(Inkplot.line([1, 2], [2, 3], color: [0, 0, 255, 128]).to_svg).to include('stroke="#0000FF80"')
+    expect { Inkplot.line([1, 2], color: [0, 0, 256]) }.to raise_error(ArgumentError, /from 0 to 255, got \[0, 0, 256\]/)
     expect { Inkplot.line([1, 2], cap: :square) }.to raise_error(ArgumentError, /line cap/)
     expect { Inkplot.plot { |plot| plot.line([1, 2], [2, 3], width: 0) } }.to raise_error(ArgumentError, /line width/)
   end

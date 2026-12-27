@@ -717,10 +717,16 @@ module Inkplot
     def validate_color(color)
       return nil if color.nil?
 
+      return color.map { |channel| format("%02X", channel) }.join.prepend("#") if channels?(color)
+
       value = color.to_s
       return value if value.match?(/\A(?:#[\da-fA-F]{3,4}|#[\da-fA-F]{6}|#[\da-fA-F]{8})\z/) || NAMED_COLORS.key?(value.downcase)
 
-      raise ArgumentError, "color must be a CSS color name or hexadecimal value"
+      raise ArgumentError, "color must be a CSS color name, a hexadecimal value, or [red, green, blue] from 0 to 255, got #{color.inspect}"
+    end
+
+    def channels?(color)
+      color.is_a?(Array) && color.length.between?(3, 4) && color.all? { |channel| channel.is_a?(Integer) && channel.between?(0, 255) }
     end
   end
 

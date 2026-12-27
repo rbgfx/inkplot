@@ -1,4 +1,7 @@
 module Inkplot
+  # A CSS name, hexadecimal digits, or [red, green, blue] from 0 to 255.
+  type color = String | Symbol | Array[Integer]
+
   VERSION: String
 
   type error = Numeric | Symbol | String | Array[untyped] | nil
@@ -13,20 +16,20 @@ module Inkplot
     def y_axis: (?label: String?, ?type: Symbol?, ?scale: Symbol?, ?min: untyped, ?max: untyped, ?order: Array[untyped]?, ?format: (Symbol | ^(untyped) -> untyped)?, ?reverse: boolish) -> Hash[Symbol, untyped]
     def y2_axis: (?label: String?, ?type: Symbol?, ?scale: Symbol?, ?min: untyped, ?max: untyped, ?order: Array[untyped]?, ?format: (Symbol | ^(untyped) -> untyped)?, ?reverse: boolish) -> Hash[Symbol, untyped]
     def legend: (?position: Symbol) -> Hash[Symbol, Symbol]
-    def line: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?error: error, ?dash: bool, ?gaps: Symbol, ?cap: Symbol, ?join: Symbol, ?points: bool, ?axis: Symbol, **untyped options) -> Builder
-    def scatter: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?size: untyped, ?radius: Numeric, ?opacity: Numeric, ?trend: bool, ?error: error, ?axis: Symbol, **untyped options) -> Builder
-    def area: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?stacked: bool | :percent, ?axis: Symbol, **untyped options) -> Builder
-    def band: (untyped data, ?untyped lows, ?untyped highs, ?x: untyped, ?low: untyped, ?high: untyped, ?label: String?, ?color: String?, ?axis: Symbol, **untyped options) -> Builder
-    def step: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?points: bool, ?axis: Symbol, **untyped options) -> Builder
-    def bar: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?horizontal: bool, ?stacked: bool | :percent, ?error: error, ?axis: Symbol, **untyped options) -> Builder
-    def box: (untyped categories, ?untyped values, ?label: String?, ?color: String?, ?horizontal: bool, ?axis: Symbol) -> Builder
-    def heatmap: (untyped data, ?x: untyped, ?y: untyped, ?value: untyped, ?color: String?, ?format: (Symbol | ^(Float) -> untyped)?) -> Builder
-    def histogram: (Array[untyped] values, ?bins: Symbol | Integer | Array[Numeric], ?label: String?, ?color: String?, ?axis: Symbol) -> Builder
-    def hline: (Numeric value, ?label: String?, ?color: String?, ?dash: bool) -> Array[Hash[Symbol, untyped]]
-    def hspan: (Range[Numeric?] range, ?label: String?, ?color: String?) -> Array[Hash[Symbol, untyped]]
-    def vspan: (Range[untyped] range, ?label: String?, ?color: String?) -> Array[Hash[Symbol, untyped]]
-    def vline: (untyped value, ?label: String?, ?color: String?, ?dash: bool) -> Array[Hash[Symbol, untyped]]
-    def annotate: (untyped x, Numeric y, String text, ?color: String?, ?anchor: Symbol) -> Array[Hash[Symbol, untyped]]
+    def line: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: color?, ?error: error, ?dash: bool, ?gaps: Symbol, ?cap: Symbol, ?join: Symbol, ?points: bool, ?axis: Symbol, **untyped options) -> Builder
+    def scatter: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: color?, ?size: untyped, ?radius: Numeric, ?opacity: Numeric, ?trend: bool, ?error: error, ?axis: Symbol, **untyped options) -> Builder
+    def area: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: color?, ?stacked: bool | :percent, ?axis: Symbol, **untyped options) -> Builder
+    def band: (untyped data, ?untyped lows, ?untyped highs, ?x: untyped, ?low: untyped, ?high: untyped, ?label: String?, ?color: color?, ?axis: Symbol, **untyped options) -> Builder
+    def step: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: color?, ?points: bool, ?axis: Symbol, **untyped options) -> Builder
+    def bar: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: color?, ?horizontal: bool, ?stacked: bool | :percent, ?error: error, ?axis: Symbol, **untyped options) -> Builder
+    def box: (untyped categories, ?untyped values, ?label: String?, ?color: color?, ?horizontal: bool, ?axis: Symbol) -> Builder
+    def heatmap: (untyped data, ?x: untyped, ?y: untyped, ?value: untyped, ?color: color?, ?format: (Symbol | ^(Float) -> untyped)?) -> Builder
+    def histogram: (Array[untyped] values, ?bins: Symbol | Integer | Array[Numeric], ?label: String?, ?color: color?, ?axis: Symbol) -> Builder
+    def hline: (Numeric value, ?label: String?, ?color: color?, ?dash: bool) -> Array[Hash[Symbol, untyped]]
+    def hspan: (Range[Numeric?] range, ?label: String?, ?color: color?) -> Array[Hash[Symbol, untyped]]
+    def vspan: (Range[untyped] range, ?label: String?, ?color: color?) -> Array[Hash[Symbol, untyped]]
+    def vline: (untyped value, ?label: String?, ?color: color?, ?dash: bool) -> Array[Hash[Symbol, untyped]]
+    def annotate: (untyped x, Numeric y, String text, ?color: color?, ?anchor: Symbol) -> Array[Hash[Symbol, untyped]]
   end
 
   class Chart
@@ -52,7 +55,7 @@ module Inkplot
   def self.area: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?stacked: bool | :percent, ?color: untyped, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
   def self.bar: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?error: error, ?horizontal: bool, ?stacked: bool | :percent, ?color: untyped, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
   def self.box: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?horizontal: bool, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
-  def self.heatmap: (untyped data, ?x: untyped, ?y: untyped, ?value: untyped, ?color: String?, ?format: (Symbol | ^(Float) -> untyped)?, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
+  def self.heatmap: (untyped data, ?x: untyped, ?y: untyped, ?value: untyped, ?color: color?, ?format: (Symbol | ^(Float) -> untyped)?, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
   def self.pie: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?hole: Numeric, ?title: String?, **untyped options) -> Chart
   def self.histogram: (Array[untyped] data, ?bins: Symbol | Integer | Array[Numeric], ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
   def self.grid: (Array[Chart] charts, ?columns: Integer, ?title: String?, ?shared: boolish) -> Grid
