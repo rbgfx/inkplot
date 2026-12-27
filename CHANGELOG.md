@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.10.0] - 2026-12-28
 
 - Print the version with `inkplot -v`, and the help with `inkplot help`, as the other commands of rbgfx do.
 - Take colors as `[red, green, blue]` from 0 to 255, also with an opacity, as Tessel, Gesso, and Retouch do.
