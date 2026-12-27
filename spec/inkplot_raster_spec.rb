@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "rexml/document"
 require "tempfile"
 require "lookalike"
 
@@ -184,6 +185,20 @@ RSpec.describe "Inkplot PNG output" do
       plot.scatter([1, 2, 3], [2, 2, 2], color: "#234567")
     end.to_image
     expect(image.bytes.unpack("N*").count(0x234567FF)).to be > 500
+  end
+
+  it "names the chosen installed fonts in SVG files, but not font files" do
+    previous_font = Inkplot.config.font
+    allow(Inkplot::TextMetrics).to receive(:font_for).and_return(Struct.new(:line_height) { def measure(text) = [text.length * 6, 12] }.new(12))
+    families = lambda do |font|
+      Inkplot.config.font = font
+      REXML::Document.new(chart.to_svg).get_elements("//text").map { |text| text.attributes["font-family"] }.uniq
+    end
+    default = families.call(nil).fetch(0)
+    expect(families.call("fonts/Menlo.ttc")).to eq([default])
+    expect(families.call(["Hiragino Sans", "R&D <Font>"])).to eq(["'Hiragino Sans', 'R&D <Font>', #{default}"])
+  ensure
+    Inkplot.config.font = previous_font
   end
 
   it "warns about characters that the built-in font does not have" do

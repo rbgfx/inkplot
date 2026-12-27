@@ -6,7 +6,8 @@ module Inkplot
   module Renderers
     module SVG
       XML_FORBIDDEN = "\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF"
-      private_constant :XML_FORBIDDEN
+      SYSTEM_FONTS = "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif, 'Noto Sans CJK JP'"
+      private_constant :XML_FORBIDDEN, :SYSTEM_FONTS
 
       module_function
 
@@ -86,8 +87,14 @@ module Inkplot
           text = escape(element[:text])
           rotate = element[:rotate] ? %( transform="rotate(#{n(element[:rotate])} #{n(element[:x])} #{n(element[:y])})") : ""
           anchor = { start: "start", middle: "middle", end: "end" }.fetch(element[:anchor] || :start)
-          %(<text x="#{n(element[:x])}" y="#{n(element[:y])}" fill="#{attr(element[:fill])}" text-anchor="#{anchor}" font-size="#{n(element[:size] || 12)}" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif, 'Noto Sans CJK JP'"#{rotate}>#{text}</text>)
+          %(<text x="#{n(element[:x])}" y="#{n(element[:y])}" fill="#{attr(element[:fill])}" text-anchor="#{anchor}" font-size="#{n(element[:size] || 12)}" font-family="#{font_family}"#{rotate}>#{text}</text>)
         end
+      end
+
+      # A viewer finds installed fonts by their names, but not the files of others.
+      def font_family
+        names = [*Inkplot.config.font].map(&:to_s).grep_v(%r{[/\\]|\.\w+\z})
+        [*names.map { |name| attr("'#{name.delete("'")}'").gsub("&#39;", "'") }, SYSTEM_FONTS].join(", ")
       end
 
       def attr(value)

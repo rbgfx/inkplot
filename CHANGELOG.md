@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Use the fonts that `Inkplot.config.font` names in SVG files too. Only their widths were used.
 - Warn about characters that the chosen font does not have in PNG files. The warning appeared only without a font.
 - Take several fonts in `Inkplot.config.font` and with `--font`, for example to draw color emoji in PNG files. It needs Glyphic 0.8.0.
 - Name the command that lists fonts for the missing characters in the warning about them. It needs Glyphic 0.8.0.

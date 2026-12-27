@@ -259,7 +259,7 @@ parser = OptionParser.new(USAGE) do |opts|
   opts.on("--max N", Float, "End of the axis for the values") { |value| options[:max] = value }
   opts.on("--reverse", "Turn the axis for the values around, as for ranks and depths") { options[:reverse] = true }
   opts.on("--bins N", Integer, "Number of bars in a histogram") { |value| options[:bins] = value }
-  opts.on("--font FONT", "Font file, or name of an installed font, for PNG files; repeat it to add fonts for other characters") do |value|
+  opts.on("--font FONT", "Font file, or name of an installed font; repeat it to add fonts for other characters") do |value|
     Inkplot.config.font = Inkplot.config.font ? [*Inkplot.config.font, value] : value
   end
   opts.on("--version") do
