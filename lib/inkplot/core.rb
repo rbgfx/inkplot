@@ -1031,7 +1031,7 @@ module Inkplot
 
     def point(point, label, separator: ": ")
       text = [point[:x], point[:whole] || point[:y]].map { |number| value(number) }.join(separator)
-      text += " (#{share(point[:y])})" if point[:whole]
+      text += " (#{share(point[:y])})" if point[:whole] && point[:y]
       [label, text].compact.join("\n")
     end
 

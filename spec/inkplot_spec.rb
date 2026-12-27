@@ -168,6 +168,25 @@ RSpec.describe Inkplot do
       expect(inkplot("bar", "-x", "city", "--combine", "count", input: "city\nTokyo\nTokyo\n").last).to eq(0)
     end
 
+    it "draws the shares of a sum that is zero" do
+      expect(inkplot("area", "--percent", input: "city,a\nTokyo,0\n")).to eq(["chart.svg\n", 0])
+      expect(File.read("chart.svg")).to include("<title>a\nTokyo: 0</title>")
+    end
+
+    it "draws a moving average" do
+      points = lambda do |*options, input:|
+        expect(inkplot("line", "--points", *options, input:)).to eq(["chart.svg\n", 0])
+        File.read("chart.svg").scan(%r{<circle[^>]*><title>(.*?)</title>}m).flatten.map { |title| title.tr("\n", " ") }
+      end
+      expect(points.call("--average", "3", input: "day,a\n1,3\n2,6\n3,0\n4,\n5,9\n")).to eq(["a 3: 3", "a 4: 3", "a 5: 4.5"])
+      expect(texts("chart.svg")).to include("a (average of 3)")
+      expect(points.call("--average", "2", "-c", "k", input: "day,k,a\n1,p,1\n1,q,5\n2,p,3\n2,q,7\n")).to eq(["p 2: 2", "q 2: 6"])
+
+      expect(inkplot("line", "--average", "9", input: "day,a\n1,3\n")).to eq(["inkplot: --average 9 needs at least 9 rows\n", 1])
+      expect(inkplot("line", "--average", "0", input: "day,a\n1,3\n")).to eq(["inkplot: --average needs a positive number\n", 1])
+      expect(inkplot("bar", "--average", "2", input: "day,a\n1,3\n")).to eq(["inkplot: bar charts do not use --average\n", 1])
+    end
+
     it "puts the largest bars and slices first" do
       table = "city,kind,sales\nOsaka,a,3\nTokyo,a,5\nNaha,b,1\nOsaka,b,4\nKobe,b,2\n"
       cities = %w[Osaka Tokyo Naha Kobe]

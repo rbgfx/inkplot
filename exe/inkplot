@@ -16,8 +16,8 @@ end
 
 # The options that only some types take.
 TYPES = {
-  "line" => %i[color combine points log log_x min max reverse], "step" => %i[color combine points log log_x min max reverse],
-  "area" => %i[color combine stacked percent log log_x min max reverse], "scatter" => %i[color trend log log_x min max reverse],
+  "line" => %i[color combine average points log log_x min max reverse], "step" => %i[color combine average points log log_x min max reverse],
+  "area" => %i[color combine average stacked percent log log_x min max reverse], "scatter" => %i[color trend log log_x min max reverse],
   "bar" => %i[color combine stacked percent horizontal show_values sort top log min max reverse], "box" => %i[horizontal log min max reverse], "histogram" => %i[bins], "heatmap" => %i[value], "pie" => %i[combine sort top]
 }.freeze
 MOST_FACETS = 36
@@ -93,6 +93,17 @@ def combine(records, columns, ys, how)
       [y, (numbers.sum / (how == :mean ? numbers.length : 1) if numbers.any?)]
     end
     columns.zip(names).to_h.merge(how == :count ? { "count" => group.length } : values)
+  end
+end
+
+# Replaces each value with the mean of the last values up to it. The first values have too few before them.
+def average(records, ys, count)
+  records.each_cons(count).map do |rows|
+    means = ys.to_h do |y|
+      numbers = rows.filter_map { |row| Inkplot::Data.number(row[y]) }
+      [y, (numbers.sum.fdiv(numbers.length) if numbers.any?)]
+    end
+    rows.last.merge(means)
   end
 end
 
@@ -186,7 +197,13 @@ def chart(type, records, options)
   end
   return Inkplot.pie(records, x:, y: ys.first, **size, **options.slice(:title)) if type == "pie"
 
-  axes = [x, (ys.first if ys.one? && !options[:percent])]
+  if options[:average]
+    raise ArgumentError, "--average cannot use column #{(names & ys).first} for both names and values" if names.intersect?(ys)
+
+    records = records.group_by { |record| record[options[:color]] }.values.flat_map { |rows| average(rows, ys, options[:average]) }
+    raise ArgumentError, "--average #{options[:average]} needs at least #{options[:average]} rows" if records.empty?
+  end
+  axes = [x, ("#{ys.first}#{" (average of #{options[:average]})" if options[:average]}" if ys.one? && !options[:percent])]
   axes.reverse! if type == "histogram" || options[:horizontal]
   Inkplot.plot(**size, x_label: axes[0], y_label: axes[1], **labels) do |plot|
     values = ys.flat_map { |y| records.filter_map { |record| Inkplot::Data.number(record[y]) } }
@@ -229,6 +246,7 @@ parser = OptionParser.new(USAGE) do |opts|
   opts.on("--combine HOW", %i[sum mean count], "Draw the sum, mean, or count of the rows with the same name") { |value| options[:combine] = value }
   opts.on("--sort", "Put the largest bars or slices first") { options[:sort] = true }
   opts.on("--top N", Integer, "Draw only the N largest bars, or slices and one for the others") { |value| options[:top] = value }
+  opts.on("--average N", Integer, "Draw the mean of each value and the N - 1 before it, against noise") { |value| options[:average] = value }
   opts.on("--stacked", "Put bars or areas on top of each other") { options[:stacked] = true }
   opts.on("--percent", "Stack bars or areas as shares of their sum") { options[:percent] = true }
   opts.on("--horizontal", "Draw bars or boxes from left to right") { options[:horizontal] = true }
@@ -264,7 +282,8 @@ begin
   useless = (options.keys & TYPES.values.flatten) - TYPES[type]
   raise ArgumentError, "#{type} charts do not use --#{useless.first.to_s.tr("_", "-")}" if useless.any?
   raise ArgumentError, "unexpected argument: #{extra}" if extra
-  raise ArgumentError, "--top needs a positive number" if options[:top] && !options[:top].positive?
+
+  %i[top average].each { |name| raise ArgumentError, "--#{name} needs a positive number" if options[name] && !options[name].positive? }
   raise ArgumentError, "--#{options[:sort] ? "sort" : "top"} and --facet do not work together" if options[:facet] && (options[:sort] || options[:top])
   raise ArgumentError, "--percent and --log do not work together" if options[:percent] && options[:log]
   raise ArgumentError, "--stacked and --log do not work together" if options[:stacked] && options[:log]
