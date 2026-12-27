@@ -166,6 +166,30 @@ RSpec.describe Inkplot do
       expect(inkplot("bar", "-x", "city", "--combine", "count", input: "city\nTokyo\nTokyo\n").last).to eq(0)
     end
 
+    it "puts the largest bars and slices first" do
+      table = "city,kind,sales\nOsaka,a,3\nTokyo,a,5\nNaha,b,1\nOsaka,b,4\nKobe,b,2\n"
+      cities = %w[Osaka Tokyo Naha Kobe]
+      names = lambda do |*options|
+        expect(inkplot(*options, input: table).last).to eq(0)
+        texts("chart.svg") & cities
+      end
+      expect(names.call("bar", "-c", "kind")).to eq(%w[Osaka Tokyo Naha Kobe])
+      expect(names.call("bar", "-c", "kind", "--sort")).to eq(%w[Osaka Tokyo Kobe Naha])
+      expect(names.call("bar", "--combine", "sum", "--top", "2")).to eq(%w[Osaka Tokyo])
+
+      heights = lambda do |*options|
+        inkplot("bar", "-c", "kind", "--horizontal", *options, input: table)
+        File.read("chart.svg").scan(%r{<text[^>]*?\by="([\d.]+)"[^>]*>(\w+)</text>}).to_h(&:reverse).values_at("Osaka", "Naha").map(&:to_f)
+      end
+      expect(heights.call.reduce(:>)).to be(true)
+      expect(heights.call("--sort").reduce(:<)).to be(true)
+
+      expect(inkplot("pie", "--combine", "sum", "--top", "1", input: table).last).to eq(0)
+      expect(File.read("chart.svg").scan(%r{<title>(.*?)</title>}m).flatten).to eq(["Osaka: 7 (47%)", "other: 8 (53%)"])
+      expect(inkplot("bar", "--top", "0", input: table)).to eq(["inkplot: --top needs a positive number\n", 1])
+      expect(inkplot("bar", "--sort", "-f", "kind", input: table)).to eq(["inkplot: --sort and --facet do not work together\n", 1])
+    end
+
     it "names the axes of horizontal bars" do
       bottom = lambda do |*options|
         inkplot("bar", *options, input: "city,people\nTokyo,3\n")

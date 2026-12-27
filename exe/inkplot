@@ -18,7 +18,7 @@ end
 TYPES = {
   "line" => %i[color combine points log log_x min max reverse], "step" => %i[color combine points log log_x min max reverse],
   "area" => %i[color combine stacked percent log log_x min max reverse], "scatter" => %i[color trend log log_x min max reverse],
-  "bar" => %i[color combine stacked percent horizontal show_values log min max reverse], "box" => %i[horizontal log min max reverse], "histogram" => %i[bins], "heatmap" => %i[value], "pie" => %i[combine]
+  "bar" => %i[color combine stacked percent horizontal show_values sort top log min max reverse], "box" => %i[horizontal log min max reverse], "histogram" => %i[bins], "heatmap" => %i[value], "pie" => %i[combine sort top]
 }.freeze
 MOST_FACETS = 36
 TIME = %r{\A\s*\d{4}[-/]\d{1,2}([-/]\d{1,2}([T\s]+\d.*)?)?\s*\z}
@@ -96,6 +96,12 @@ def combine(records, columns, ys, how)
   end
 end
 
+# The names with the largest sums first.
+def ranking(records, column, ys)
+  sums = records.group_by { |record| record[column] }.transform_values { |rows| rows.sum { |row| ys.sum { |y| Inkplot::Data.number(row[y]) || 0 } } }
+  sums.keys.each_with_index.sort_by { |name, index| [-sums[name], index] }.map(&:first)
+end
+
 # Draws a chart for each value of a column, all with the same axes.
 def facets(type, records, options)
   column = options.delete(:facet)
@@ -163,6 +169,17 @@ def chart(type, records, options)
   raise ArgumentError, text if ys.empty? || ys.none? { |column| numeric.include?(column) }
 
   records = options[:names].map { |name| records.find { |record| record[x] == name } || { x => name, ys.first => 0 } } if type == "pie" && options[:names]
+  if options[:sort] || options[:top]
+    order = ranking(records, x, type == "pie" ? ys.first(1) : ys)
+    rest = options[:top] ? order.drop(options[:top]) : []
+    order -= rest
+    left, records = records.partition { |record| rest.include?(record[x]) }
+    if type == "pie"
+      records = records.sort_by { |record| order.index(record[x]) }
+      # The slices are shares of the whole.
+      records += [{ x => "other", ys.first => left.sum { |record| Inkplot::Data.number(record[ys.first]) || 0 } }] if left.any?
+    end
+  end
   return Inkplot.pie(records, x:, y: ys.first, **size, **options.slice(:title)) if type == "pie"
 
   axes = [x, (ys.first if ys.one? && !options[:percent])]
@@ -171,6 +188,8 @@ def chart(type, records, options)
     values = ys.flat_map { |y| records.filter_map { |record| Inkplot::Data.number(record[y]) } }
     scale = { format: (:thousands if !options[:percent] && values.minmax.any? { |value| value.abs >= 10_000 }), scale: (:log if options[:log]), min: options[:min], max: options[:max], reverse: options[:reverse] }
     plot.public_send(options[:horizontal] ? :x_axis : :y_axis, **scale) unless type == "histogram"
+    # Horizontal bars start at the bottom.
+    plot.public_send(options[:horizontal] ? :y_axis : :x_axis, order:, reverse: options[:horizontal]) if order
     if type == "histogram"
       ys.each { |y| plot.histogram(records.map { |record| record[y] }, bins: options[:bins] || :auto, label: y) }
     elsif type == "box"
@@ -204,6 +223,8 @@ parser = OptionParser.new(USAGE) do |opts|
   opts.on("--size WxH", /\A(\d+)x(\d+)\z/, "640x360 by default") { |_, width, height| options.update(width: width.to_i, height: height.to_i) }
   opts.on("--theme THEME", %i[light dark], "light or dark") { |value| options[:theme] = value }
   opts.on("--combine HOW", %i[sum mean count], "Draw the sum, mean, or count of the rows with the same name") { |value| options[:combine] = value }
+  opts.on("--sort", "Put the largest bars or slices first") { options[:sort] = true }
+  opts.on("--top N", Integer, "Draw only the N largest bars, or slices and one for the others") { |value| options[:top] = value }
   opts.on("--stacked", "Put bars or areas on top of each other") { options[:stacked] = true }
   opts.on("--percent", "Stack bars or areas as shares of their sum") { options[:percent] = true }
   opts.on("--horizontal", "Draw bars or boxes from left to right") { options[:horizontal] = true }
@@ -239,6 +260,8 @@ begin
   useless = (options.keys & TYPES.values.flatten) - TYPES[type]
   raise ArgumentError, "#{type} charts do not use --#{useless.first.to_s.tr("_", "-")}" if useless.any?
   raise ArgumentError, "unexpected argument: #{extra}" if extra
+  raise ArgumentError, "--top needs a positive number" if options[:top] && !options[:top].positive?
+  raise ArgumentError, "--#{options[:sort] ? "sort" : "top"} and --facet do not work together" if options[:facet] && (options[:sort] || options[:top])
   raise ArgumentError, "--percent and --log do not work together" if options[:percent] && options[:log]
   raise ArgumentError, "--stacked and --log do not work together" if options[:stacked] && options[:log]
 

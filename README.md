@@ -51,13 +51,14 @@ svg = chart.to_svg
 inkplot line temperatures.csv -t "Temperature" -o temperatures.svg
 inkplot bar sales.csv -x quarter -y revenue,costs --stacked -o sales.png
 inkplot bar orders.csv -x city -y price --combine sum
+inkplot bar orders.csv -x city -y price --combine sum --top 10 --horizontal
 inkplot scatter measurements.csv -x weight -y height -c species
 inkplot line benchmark.csv --log --log-x --points
 curl -s https://example.com/data.json | inkplot histogram -y duration --bins 20
 inkplot line temperatures.csv -o - | termvas view -
 ```
 
-The types are `line`, `step`, `area`, `scatter`, `bar`, `box`, `histogram`, `heatmap`, and `pie`. The first column gives the positions or names, and all other columns with numbers give the values. `-x` and `-y` choose other columns. Dates such as `2026-11-30` get a time axis, and `14,047,594` and `7.5%` are numbers. `--stacked` puts bars or areas on top of each other, and `--percent` draws their shares of the sum. `--log` and `--log-x` make logarithmic axes, `--min` and `--max` set the ends of the axis for the values, and `--reverse` turns that axis around. PNG files need the gems in [PNG output](#png-output). `-o -` writes a PNG to the standard output, so [Termvas](https://github.com/rbgfx/termvas) can show the chart in the terminal. `inkplot --help` lists all options.
+The types are `line`, `step`, `area`, `scatter`, `bar`, `box`, `histogram`, `heatmap`, and `pie`. The first column gives the positions or names, and all other columns with numbers give the values. `-x` and `-y` choose other columns. Dates such as `2026-11-30` get a time axis, and `14,047,594` and `7.5%` are numbers. `--stacked` puts bars or areas on top of each other, and `--percent` draws their shares of the sum. `--sort` puts the largest bars or slices first, and `--top 10` also leaves out all but the ten largest. A pie shows the rest as `other`. `--log` and `--log-x` make logarithmic axes, `--min` and `--max` set the ends of the axis for the values, and `--reverse` turns that axis around. PNG files need the gems in [PNG output](#png-output). `-o -` writes a PNG to the standard output, so [Termvas](https://github.com/rbgfx/termvas) can show the chart in the terminal. `inkplot --help` lists all options.
 
 ## Builder options
 

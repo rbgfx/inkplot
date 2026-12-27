@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Put the largest bars or slices first with `--sort` in the `inkplot` command, and draw only the largest with `--top 10`.
 - Draw a chart for each value of a column with `--facet COLUMN`. All of them have the same axes and colors, as with `shared: true` in `Inkplot.grid`.
 - Keep the labels of a time axis apart. They touched when the axis went on after the last label.
 - Draw lines, spans, and texts next to stacked areas. `vline`, `hspan`, `vspan`, and some legends failed there with a `TypeError`.
