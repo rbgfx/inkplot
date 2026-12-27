@@ -34,6 +34,8 @@ TEXT
 # Returns the records of a table, which are hashes with the same keys.
 def read_records(path)
   text = (path == "-" ? $stdin.read : File.binread(path)).dup.force_encoding(Encoding::UTF_8)
+  # YJIT draws many rows in about half the time, but starts too slowly for a few. Ruby 3.3 can turn it on here.
+  RubyVM::YJIT.enable if text.bytesize > 50_000 && defined?(RubyVM::YJIT) && RubyVM::YJIT.respond_to?(:enable)
   # Excel in Japanese saves CSV files in this encoding.
   text = text.encode(Encoding::UTF_8, Encoding::Windows_31J) unless text.valid_encoding?
   text = text.delete_prefix("\uFEFF")

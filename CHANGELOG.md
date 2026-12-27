@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Draw files of more than 50 KB with YJIT on Ruby 3.3 or newer in the `inkplot` command. A PNG line chart of 10,000 rows takes about half the time.
 - Use the fonts that `Inkplot.config.font` names in SVG files too. Only their widths were used.
 - Warn about characters that the chosen font does not have in PNG files. The warning appeared only without a font.
 - Take several fonts in `Inkplot.config.font` and with `--font`, for example to draw color emoji in PNG files. It needs Glyphic 0.8.0.
