@@ -1276,6 +1276,44 @@ RSpec.describe Inkplot do
     REXML::XPath.match(REXML::Document.new(chart.to_svg), "//*[@class='#{css_class}']").map { |mark| mark.attributes[dimension].to_f }
   end
 
+  it "draws notes and a legend next to stacked areas" do
+    chart = described_class.plot(width: 400, height: 300) do |plot|
+      2.times { |index| plot.area([1, 2, 3], [1, 2, 4], label: "part #{index}", stacked: true) }
+      plot.vline(2)
+      plot.vspan(1..2)
+      plot.hspan(3..5)
+      plot.legend(position: :top)
+    end
+    document = REXML::Document.new(chart.to_svg)
+    points = lambda { |name|
+      REXML::XPath.match(document, "//*[@class='#{name}']/@d").map { |path| path.value.scan(/-?[\d.]+/).map(&:to_f).each_slice(2).to_a }
+    }
+    axis = points.call("axis-line").first
+
+    expect(points.call("rule-line").first.map(&:last)).to match_array(axis.map(&:last).minmax)
+    expect(points.call("span").first.map(&:last).minmax).to eq(axis.map(&:last).minmax)
+    expect(points.call("span").last.map(&:first).minmax).to eq(axis.map(&:first).minmax)
+  end
+
+  it "keeps stacked areas of negative values on a logarithmic axis" do
+    chart = described_class.plot(width: 200, height: 150) do |plot|
+      plot.y_axis(scale: :log)
+      plot.area([1, 2, 3], [-5, 10, 100], stacked: true)
+    end
+
+    expect { chart.to_image }.to output(/ignores zero and negative values/).to_stderr
+  end
+
+  it "explains a histogram next to bars and shows NaN as the name of a bar" do
+    expect do
+      described_class.plot do |plot|
+        plot.histogram([1, 2, 2])
+        plot.bar(%w[a], [1])
+      end.to_svg
+    end.to raise_error(ArgumentError, "a histogram cannot share a chart with bars or boxes")
+    expect(described_class.bar([1, Float::NAN], [2, 3]).to_svg).to include(">NaN<")
+  end
+
   describe ".pie" do
     it "gives each slice its share of the circle and names it" do
       chart = Inkplot.pie({ "Ruby" => 3, "C" => 1, "none" => 0, "unknown" => nil }, title: "Code")

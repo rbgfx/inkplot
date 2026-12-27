@@ -342,6 +342,7 @@ module Inkplot
     private_class_method :time_at
 
     def number_label(value)
+      return value.to_s unless value.finite?
       return format("%.8g", value) if (!value.zero? && value.abs < 1e-6) || value.abs >= 1e15
 
       value.to_i == value ? value.to_i.to_s : format("%.8f", value).sub(/0+\z/, "").sub(/\.\z/, "")
@@ -1384,11 +1385,11 @@ module Inkplot
           if (layer = area_layers[index])
             next if layer.empty?
 
-            bottom, top = [0, 1].map { |side| layer.map { |px, *sums| [px, baseline(y_scale, sums[side])] } }
-            next marks << lone_point([*top.first, item.points.first], index, color, 2, item.label) if top.one?
+            lower, upper = [0, 1].map { |side| layer.map { |px, *sums| [px, baseline(y_scale, sums[side])] } }
+            next marks << lone_point([*upper.first, item.points.first], index, color, 2, item.label) if upper.one?
 
-            marks << { type: :polygon, class: "mark-area", series_index: index, points: top + bottom.reverse, fill: color, opacity: 0.6, title: item.label }
-            marks << { type: :line, class: "series-area-line", series_index: index, points: top, stroke: color, width: 2, title: item.label }
+            marks << { type: :polygon, class: "mark-area", series_index: index, points: upper + lower.reverse, fill: color, opacity: 0.6, title: item.label }
+            marks << { type: :line, class: "series-area-line", series_index: index, points: upper, stroke: color, width: 2, title: item.label }
             next
           end
           drawable_segments(drawable, false).each do |segment|
@@ -1507,6 +1508,9 @@ module Inkplot
     end
 
     def validate_axes(builder, left_series, right_series)
+      series = left_series + right_series
+      raise ArgumentError, "a histogram cannot share a chart with bars or boxes" if series.any? { |item| item.type == :histogram } && series.any? { |item| banded?(item) }
+
       if right_series.empty?
         raise ArgumentError, "y2_axis needs a mark with axis: :y2" if builder.y2_label_text || builder.y2_options.any?
 
@@ -1727,7 +1731,7 @@ module Inkplot
     end
 
     def baseline(scale, value)
-      scale.map(value.zero? && scale.is_a?(Scales::Log) ? scale.domain.first : value)
+      scale.map(!value.positive? && scale.is_a?(Scales::Log) ? scale.domain.first : value)
     end
 
     def log_minimum(values)
