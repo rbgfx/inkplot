@@ -57,7 +57,7 @@ curl -s https://example.com/data.json | inkplot histogram -y duration --bins 20
 inkplot line temperatures.csv -o - | termvas view -
 ```
 
-The types are `line`, `step`, `area`, `scatter`, `bar`, `box`, `histogram`, `heatmap`, and `pie`. The first column gives the positions or names, and all other columns with numbers give the values. `-x` and `-y` choose other columns. Dates such as `2026-11-30` get a time axis, and `14,047,594` and `7.5%` are numbers. `--log` and `--log-x` make logarithmic axes, and `--min` and `--max` set the ends of the axis for the values. PNG files need the gems in [PNG output](#png-output). `-o -` writes a PNG to the standard output, so [Termvas](https://github.com/rbgfx/termvas) can show the chart in the terminal. `inkplot --help` lists all options.
+The types are `line`, `step`, `area`, `scatter`, `bar`, `box`, `histogram`, `heatmap`, and `pie`. The first column gives the positions or names, and all other columns with numbers give the values. `-x` and `-y` choose other columns. Dates such as `2026-11-30` get a time axis, and `14,047,594` and `7.5%` are numbers. `--log` and `--log-x` make logarithmic axes, `--min` and `--max` set the ends of the axis for the values, and `--reverse` turns that axis around. PNG files need the gems in [PNG output](#png-output). `-o -` writes a PNG to the standard output, so [Termvas](https://github.com/rbgfx/termvas) can show the chart in the terminal. `inkplot --help` lists all options.
 
 ## Builder options
 
@@ -73,6 +73,15 @@ chart = Inkplot.plot do |plot|
   plot.y2_axis(label: "Margin", format: :percent)
   plot.bar(%w[Q1 Q2 Q3], [420, 550, 610])
   plot.line(%w[Q1 Q2 Q3], [0.21, 0.24, 0.31], axis: :y2)
+end
+```
+
+Pass `reverse: true` to turn an axis around, for example for ranks and depths, or to list horizontal bars from the top:
+
+```ruby
+chart = Inkplot.plot do |plot|
+  plot.y_axis(reverse: true)
+  plot.bar(%w[First Second Third], [30, 24, 11], horizontal: true)
 end
 ```
 

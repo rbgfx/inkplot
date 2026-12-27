@@ -752,23 +752,23 @@ module Inkplot
 
     def title(value) = @title_text = value.to_s
 
-    def x_axis(label: nil, type: nil, scale: nil, min: nil, max: nil, order: nil, format: nil)
+    def x_axis(label: nil, type: nil, scale: nil, min: nil, max: nil, order: nil, format: nil, reverse: false)
       format = formatter(format)
       @x_label_text = label.to_s if label
-      @x_options = { type:, scale:, min:, max:, order:, format: }.compact
+      @x_options = { type:, scale:, min:, max:, order:, format:, reverse: reverse || nil }.compact
     end
 
-    def y_axis(label: nil, type: nil, scale: nil, min: nil, max: nil, order: nil, format: nil)
+    def y_axis(label: nil, type: nil, scale: nil, min: nil, max: nil, order: nil, format: nil, reverse: false)
       format = formatter(format)
       @y_label_text = label.to_s if label
-      @y_options = { type:, scale:, min:, max:, order:, format: }.compact
+      @y_options = { type:, scale:, min:, max:, order:, format:, reverse: reverse || nil }.compact
     end
 
     # The axis on the right, for marks with `axis: :y2`.
-    def y2_axis(label: nil, type: nil, scale: nil, min: nil, max: nil, order: nil, format: nil)
+    def y2_axis(label: nil, type: nil, scale: nil, min: nil, max: nil, order: nil, format: nil, reverse: false)
       format = formatter(format)
       @y2_label_text = label.to_s if label
-      @y2_options = { type:, scale:, min:, max:, order:, format: }.compact
+      @y2_options = { type:, scale:, min:, max:, order:, format:, reverse: reverse || nil }.compact
     end
 
     def legend(position: :top_right) = @legend_options = { position: position.to_sym }
@@ -1166,7 +1166,7 @@ module Inkplot
       heat = HeatScale.new(heatmap, builder.theme) if heatmap
       right = heat.key_width if heat
       band = x_scale.is_a?(Scales::Band)
-      right = [right, last_label_room(x_scale, x_label, width - left)].max unless band
+      right = [right, last_label_room(x_scale, x_label, width - left, x_options)].max unless band
       plot_width = width - right - left
       gaps = [band ? x_ticks.length : x_ticks.length - 1, 1].max
       tick_gap = [plot_width.to_f / gaps, 1].max
@@ -1187,9 +1187,9 @@ module Inkplot
       shown_ticks = x_ticks.each_index.select { |index| (index % tick_stride).zero? }
       raise ArgumentError, "chart dimensions are too small for labels or legend" if plot_width <= 0 || height - top - bottom <= 0
 
-      x_scale.range = [left, width - right]
-      y_scale.range = [height - bottom, top]
-      y2_scale&.range = y_scale.range
+      x_scale.range = axis_range([left, width - right], x_options)
+      y_scale.range = axis_range([height - bottom, top], y_options)
+      y2_scale&.range = axis_range([height - bottom, top], builder.y2_options)
       clip = [left, top, width - right, height - bottom]
       marks = []
       elements = [{ type: :rect, x: 0, y: 0, width:, height:, fill: colors[:background] }]
@@ -1264,6 +1264,7 @@ module Inkplot
             y1 = y_scale.map(point[:y])
             next unless x0 && x1 && y0 && y1
 
+            x0, x1 = [x0, x1].minmax
             marks << { type: :rect, class: "histogram-mark", series_index: index, x: x0, y: [y0, y1].min, width: x1 - x0,
                        height: (y0 - y1).abs, fill: color, title: Tooltip.bin(point, item.label) }
           end
@@ -1420,7 +1421,7 @@ module Inkplot
         case note[:type]
         when :hspan, :vspan
           vertical = note[:type] == :vspan
-          near, far = span_edges(note[:ends], vertical ? x_scale : y_scale, vertical ? [left, width - right] : [top, height - bottom], vertical)
+          near, far = span_edges(note[:ends], vertical ? x_scale : y_scale, vertical ? [left, width - right] : [top, height - bottom])
           next unless near
 
           corners = vertical ? [[near, top], [far, top], [far, height - bottom], [near, height - bottom]] : [[left, near], [width - right, near], [width - right, far], [left, far]]
@@ -1473,23 +1474,25 @@ module Inkplot
 
     # The pixels where a span starts and ends within the plot, or nil outside of it. Categories count with their whole width.
     # Zero is infinitely far away on a logarithmic axis.
-    def span_edges(ends, scale, limits, vertical)
+    def span_edges(ends, scale, limits)
       band = scale.is_a?(Scales::Band)
       places = ends.map { |value| value && scale.map(value) }
       return if ends.zip(places).any? { |value, place| value && !place && !(scale.is_a?(Scales::Log) && value.is_a?(Numeric)) }
 
-      first, last = places.zip(vertical ? limits : limits.reverse).map { |place, limit| place || limit }
       half = band ? scale.bandwidth / 2.0 : 0
-      first, last = [first, last].minmax
-      edges = [first - (ends.first ? half : 0), last + (ends.last ? half : 0)].map { |edge| edge.clamp(*limits) }
+      first, last = places.zip(scale.range).map { |place, limit| place || limit }.minmax
+      edges = [first - half, last + half].map { |edge| edge.clamp(*limits) }
       edges if edges[0] < edges[1]
     end
 
+    def axis_range(range, options) = options[:reverse] ? range.reverse : range
+
     # The margin that the last tick label needs on the right, where it is centered on its tick.
-    def last_label_room(scale, label, available)
-      overhang = (TextMetrics.width(label.call(scale.ticks.last), 10) / 2) + 4
-      scale.range = [0.0, 1.0]
-      position = scale.map(scale.ticks.last)
+    def last_label_room(scale, label, available, options)
+      last = options[:reverse] ? scale.ticks.first : scale.ticks.last
+      overhang = (TextMetrics.width(label.call(last), 10) / 2) + 4
+      scale.range = axis_range([0.0, 1.0], options)
+      position = scale.map(last)
       position.positive? ? ((overhang - ((1 - position) * available)) / position).ceil : 0
     end
 
@@ -1582,8 +1585,10 @@ module Inkplot
       inside = common.merge(fill: Theme.text_on(bar[:fill])) if right - left >= width + 6 && bottom - top >= 13
       return inside&.merge(x: (left + right) / 2.0, y: ((top + bottom) / 2.0) + 4, anchor: :middle) if stacked
 
-      down = point[:y].negative?
-      tip = scale.map(point[down ? :low : :high] || point[:y]) || scale.range.first
+      negative = point[:y].negative?
+      tip = scale.map(point[negative ? :low : :high] || point[:y]) || scale.range.first
+      # Toward the left or the bottom, which is where low values are unless the axis is reversed.
+      down = negative ^ (horizontal ? scale.range[0] > scale.range[1] : scale.range[0] < scale.range[1])
       if horizontal
         y = ((top + bottom) / 2.0) + 4
         fits = down ? tip - 5 - width >= clip[0] : tip + 5 + width <= clip[2]

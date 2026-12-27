@@ -55,6 +55,8 @@ RSpec.describe Inkplot do
       expect(texts("chart.svg")).to include("0.01", "1,000")
       expect(inkplot("line", "times.csv", "-y", "hash", "--min", "0", "--max", "0.8").last).to eq(0)
       expect(texts("chart.svg")).to include("0", "0.8")
+      expect(inkplot("line", "times.csv", "-y", "hash", "--reverse", "-o", "reverse.svg").last).to eq(0)
+      expect(File.read("reverse.svg")).not_to eq(File.read("chart.svg"))
       expect(inkplot("bar", "times.csv", "--log", "--stacked")).to eq(["inkplot: --stacked and --log do not work together\n", 1])
       expect(inkplot("line", "--log-x", input: "day,x\n2026-01-01,3\n")).to eq(["inkplot: --log-x needs a column with numbers; day has none\n", 1])
       expect(inkplot("bar", "times.csv", "--log-x")).to eq(["inkplot: bar charts do not use --log-x\n", 1])
@@ -1134,6 +1136,32 @@ RSpec.describe Inkplot do
     expect(place["Bytes"] - 11).to be > place["2000000"] + Inkplot::TextMetrics.width("2000000", 11)
     expect(place["Count"] - 22).to be > place["Bytes"]
     expect(place["Count"] + Inkplot::TextMetrics.width("Count", 11)).to be < 640
+  end
+
+  it "turns axes around" do
+    marks = lambda do |type, &block|
+      svg = REXML::Document.new(Inkplot.plot { |plot| block.call(plot) }.to_svg)
+      svg.get_elements("//*[@class='#{type}']").map { |mark| %w[x y width height].to_h { |name| [name, mark.attributes[name].to_f] } }
+    end
+    place = ->(text, side, svg) { svg[%r{<text[^>]*>(?:<title>[^<]*</title>)?#{Regexp.escape(text)}<}][/ #{side}="([\d.]+)"/, 1].to_f }
+
+    ranks = Inkplot.plot { |plot| plot.y_axis(reverse: true).then { plot.line([1, 2], [1, 3]) } }.to_svg
+    expect(place.call("1", "y", ranks)).to be < place.call("3", "y", ranks)
+
+    list = Inkplot.plot { |plot| plot.y_axis(reverse: true).then { plot.bar(%w[top end], [2, 1], horizontal: true) } }.to_svg
+    expect(place.call("top", "y", list)).to be < place.call("end", "y", list)
+
+    hanging = marks.call("bar-mark") { |plot| plot.y_axis(reverse: true).then { plot.bar(%w[a b], [2, -1]) } }
+    expect(hanging[0]["y"]).to be_within(0.1).of(hanging[1]["y"] + hanging[1]["height"])
+
+    bins = marks.call("histogram-mark") { |plot| plot.x_axis(reverse: true).then { plot.histogram([1, 1, 5], bins: 2) } }
+    expect(bins.map { |bin| bin["width"] }).to all(be_positive)
+    expect(bins[0]["x"]).to be > bins[1]["x"]
+
+    values = Inkplot.plot { |plot| plot.x_axis(reverse: true).then { plot.bar(%w[a b], [21, -13], horizontal: true, show_values: true) } }.to_svg
+    expect(place.call("21", "x", values)).to be < place.call("-13", "x", values)
+    expect(values[%r{<text[^>]*>(?:<title>[^<]*</title>)?21<}]).to include('text-anchor="end"')
+    expect(values[%r{<text[^>]*>(?:<title>[^<]*</title>)?-13<}]).to include('text-anchor="start"')
   end
 
   it "rejects charts that a second y axis cannot describe" do

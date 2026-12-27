@@ -9,9 +9,9 @@ module Inkplot
 
   class Builder
     def title: (String value) -> String
-    def x_axis: (?label: String?, ?type: Symbol?, ?scale: Symbol?, ?min: untyped, ?max: untyped, ?order: Array[untyped]?, ?format: (Symbol | ^(untyped) -> untyped)?) -> Hash[Symbol, untyped]
-    def y_axis: (?label: String?, ?type: Symbol?, ?scale: Symbol?, ?min: untyped, ?max: untyped, ?order: Array[untyped]?, ?format: (Symbol | ^(untyped) -> untyped)?) -> Hash[Symbol, untyped]
-    def y2_axis: (?label: String?, ?type: Symbol?, ?scale: Symbol?, ?min: untyped, ?max: untyped, ?order: Array[untyped]?, ?format: (Symbol | ^(untyped) -> untyped)?) -> Hash[Symbol, untyped]
+    def x_axis: (?label: String?, ?type: Symbol?, ?scale: Symbol?, ?min: untyped, ?max: untyped, ?order: Array[untyped]?, ?format: (Symbol | ^(untyped) -> untyped)?, ?reverse: boolish) -> Hash[Symbol, untyped]
+    def y_axis: (?label: String?, ?type: Symbol?, ?scale: Symbol?, ?min: untyped, ?max: untyped, ?order: Array[untyped]?, ?format: (Symbol | ^(untyped) -> untyped)?, ?reverse: boolish) -> Hash[Symbol, untyped]
+    def y2_axis: (?label: String?, ?type: Symbol?, ?scale: Symbol?, ?min: untyped, ?max: untyped, ?order: Array[untyped]?, ?format: (Symbol | ^(untyped) -> untyped)?, ?reverse: boolish) -> Hash[Symbol, untyped]
     def legend: (?position: Symbol) -> Hash[Symbol, Symbol]
     def line: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?error: error, ?dash: bool, ?gaps: Symbol, ?cap: Symbol, ?join: Symbol, ?points: bool, ?axis: Symbol, **untyped options) -> Builder
     def scatter: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?size: untyped, ?radius: Numeric, ?opacity: Numeric, ?trend: bool, ?error: error, ?axis: Symbol, **untyped options) -> Builder

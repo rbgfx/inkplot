@@ -16,9 +16,9 @@ end
 
 # The options that only some types take.
 TYPES = {
-  "line" => %i[color combine points log log_x min max], "step" => %i[color combine points log log_x min max],
-  "area" => %i[color combine stacked log log_x min max], "scatter" => %i[color trend log log_x min max],
-  "bar" => %i[color combine stacked horizontal show_values log min max], "box" => %i[horizontal log min max], "histogram" => %i[bins], "heatmap" => %i[value], "pie" => %i[combine]
+  "line" => %i[color combine points log log_x min max reverse], "step" => %i[color combine points log log_x min max reverse],
+  "area" => %i[color combine stacked log log_x min max reverse], "scatter" => %i[color trend log log_x min max reverse],
+  "bar" => %i[color combine stacked horizontal show_values log min max reverse], "box" => %i[horizontal log min max reverse], "histogram" => %i[bins], "heatmap" => %i[value], "pie" => %i[combine]
 }.freeze
 TIME = %r{\A\s*\d{4}[-/]\d{1,2}([-/]\d{1,2}([T\s]+\d.*)?)?\s*\z}
 
@@ -139,7 +139,7 @@ def chart(type, records, options)
   axes.reverse! if type == "histogram" || options[:horizontal]
   Inkplot.plot(**size, x_label: axes[0], y_label: axes[1], **labels) do |plot|
     values = ys.flat_map { |y| records.filter_map { |record| Inkplot::Data.number(record[y]) } }
-    scale = { format: (:thousands if values.minmax.any? { |value| value.abs >= 10_000 }), scale: (:log if options[:log]), min: options[:min], max: options[:max] }
+    scale = { format: (:thousands if values.minmax.any? { |value| value.abs >= 10_000 }), scale: (:log if options[:log]), min: options[:min], max: options[:max], reverse: options[:reverse] }
     plot.public_send(options[:horizontal] ? :x_axis : :y_axis, **scale) unless type == "histogram"
     if type == "histogram"
       ys.each { |y| plot.histogram(records.map { |record| record[y] }, bins: options[:bins] || :auto, label: y) }
@@ -180,6 +180,7 @@ parser = OptionParser.new(USAGE) do |opts|
   opts.on("--log-x", "Logarithmic axis for the positions") { options[:log_x] = true }
   opts.on("--min N", Float, "Start of the axis for the values") { |value| options[:min] = value }
   opts.on("--max N", Float, "End of the axis for the values") { |value| options[:max] = value }
+  opts.on("--reverse", "Turn the axis for the values around, as for ranks and depths") { options[:reverse] = true }
   opts.on("--bins N", Integer, "Number of bars in a histogram") { |value| options[:bins] = value }
   opts.on("--font FONT", "Font file, or name of an installed font, for PNG files") { |value| Inkplot.config.font = value }
   opts.on("--version") do

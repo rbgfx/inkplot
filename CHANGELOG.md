@@ -15,6 +15,7 @@
 - Draw CSV files with many rows in about 20% less time in the `inkplot` command.
 - Draw the letters of `config.font` in PNG files with smoother edges.
 - Color a part of the plot behind the data with `hspan(40..60)` and `vspan(from..to)`, such as a target range, a weekend, or an outage.
+- Turn an axis around with `reverse: true`, or `--reverse` in the `inkplot` command, for ranks, depths, and horizontal bars that start at the top.
 
 ## [0.9.0] - 2026-12-26
 
