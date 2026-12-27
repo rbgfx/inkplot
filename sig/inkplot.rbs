@@ -4,7 +4,7 @@ module Inkplot
   type error = Numeric | Symbol | String | Array[untyped] | nil
 
   class Config
-    attr_accessor font: String?
+    attr_accessor font: (String | Array[String])?
   end
 
   class Builder
