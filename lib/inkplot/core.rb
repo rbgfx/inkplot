@@ -951,7 +951,7 @@ module Inkplot
     end
 
     # What the renderers and Grid draw.
-    def scene(width:, height:) = SceneBuilder.call(self, width:, height:)
+    def scene(width:, height:, together: [self]) = SceneBuilder.call(self, width:, height:, together:)
 
     private
 
@@ -963,13 +963,16 @@ module Inkplot
     TITLE_HEIGHT = 36
     private_constant :TITLE_HEIGHT
 
-    def initialize(charts, columns: 2, title: nil)
+    def initialize(charts, columns: 2, title: nil, shared: false)
       raise ArgumentError, "grid needs an array of charts" unless charts.is_a?(Array) && charts.any? && charts.all? { |chart| chart.is_a?(Chart) && !chart.is_a?(Grid) }
       raise ArgumentError, "columns must be a positive Integer" unless columns.is_a?(Integer) && columns.positive?
 
       super(charts.first.builder)
+      raise ArgumentError, "shared axes need charts with marks, all upright or all horizontal" if shared && (charts.any?(Pie) || charts.map { |chart| SceneBuilder.horizontal?(chart.builder.series) }.uniq.length > 1)
+
       @rows = charts.each_slice(columns).to_a
       @title = title
+      @together = shared ? { together: charts } : {}
     end
 
     def width = column_widths.sum
@@ -995,7 +998,7 @@ module Inkplot
       lefts = edges(column_widths, Integer(width))
       tops = edges(row_heights, Integer(height) - title_height)
       scenes = @rows.zip(tops.each_cons(2)).flat_map do |row, (top, bottom)|
-        row.zip(lefts.each_cons(2)).map { |chart, (left, right)| [chart.scene(width: right - left, height: bottom - top), left, title_height + top] }
+        row.zip(lefts.each_cons(2)).map { |chart, (left, right)| [chart.scene(width: right - left, height: bottom - top, **@together), left, title_height + top] }
       end
       @title ? [[title_scene(Integer(width)), 0, 0], *scenes] : scenes
     end
@@ -1051,11 +1054,12 @@ module Inkplot
   class HeatScale
     KEY_STEPS = 32
 
-    def initialize(series, theme)
+    # The colors suit all values, which other charts can have too.
+    def initialize(series, theme, values)
       @cells = series.points.select { |point| point[:value] }
       @background = rgb(Theme.colors(theme)[:background])
       @color = rgb(series.color || Theme.series_color(0, theme))
-      @low, @high = @cells.map { |point| point[:value] }.minmax
+      @low, @high = values.minmax
       @format = series.options[:format] || Ticks.method(:number_label)
     end
 
@@ -1108,7 +1112,8 @@ module Inkplot
 
     module_function
 
-    def call(chart, width:, height:)
+    # The axes suit all charts in `together`.
+    def call(chart, width:, height:, together: [chart])
       builder = chart.builder
       width = Integer(width)
       height = Integer(height)
@@ -1124,26 +1129,21 @@ module Inkplot
       colors = Theme.colors(builder.theme)
       right_series, left_series = series.partition { |item| item.options[:axis] == :y2 }
       validate_axes(builder, left_series, right_series)
-      x_values = series.flat_map { |item| item.points.flat_map { |point| [point[:x], point[:x0], point[:x1], point[:x2]].compact } }
-      y_values = plotted_values(left_series) + stacked_totals(left_series)
-      horizontal = series.any? { |item| banded?(item) && item.options[:horizontal] }
-      if horizontal
-        x_values = plotted_values(series)
-        y_values = series.flat_map { |item| item.points.map { |point| point[:x] } }
-        x_values.concat(stacked_totals(series)) if series.any? { |item| item.options[:stacked] }
-      end
+      horizontal = horizontal?(series)
       heatmap = series.first if series.first.type == :heatmap
-      y_values += builder.notes.flat_map { |note| { hline: [note[:value]], hspan: note[:ends] }.fetch(note[:type], []).compact } unless horizontal || heatmap
+      all_series = together == [chart] ? [series] : together.map { |other| with_shares(other.builder.series) }
+      x_values, y_values = together.zip(all_series).map { |other, items| axis_values(other.builder, items) }.transpose.map(&:flatten)
+      axis_series = all_series.flatten
       x_options = horizontal ? percent_axis(builder.x_options, series) : builder.x_options
       y_options = horizontal ? builder.y_options : percent_axis(builder.y_options, left_series)
       y2_options = percent_axis(builder.y2_options, right_series)
       if horizontal
-        x_values.concat(value_label_room(series, x_options, width - 140))
+        x_values.concat(all_series.flat_map { |items| value_label_room(items, x_options, width - 140) })
       else
-        y_values.concat(value_label_room(left_series, y_options, height - 90))
+        y_values.concat(all_series.flat_map { |items| value_label_room(items.reject { |item| item.options[:axis] == :y2 }, y_options, height - 90) })
       end
-      x_scale = build_scale(x_values, x_options, :x, series)
-      y_scale = build_scale(y_values, y_options, :y, left_series)
+      x_scale = build_scale(x_values, x_options, :x, axis_series)
+      y_scale = build_scale(y_values, y_options, :y, axis_series.reject { |item| item.options[:axis] == :y2 })
       if right_series.any?
         y2_values = plotted_values(right_series) + stacked_totals(right_series) + value_label_room(right_series, y2_options, height - 90)
         y2_scale = build_scale(y2_values, y2_options, :y, right_series)
@@ -1171,27 +1171,29 @@ module Inkplot
         y2_room = y2_ticks.map { |_, text| TextMetrics.width(text, 11) }.max.to_f.ceil + (builder.y2_label_text ? 32 : 14)
         right = legend_beside ? right + y2_room : [right, y2_room].max
       end
-      heat = HeatScale.new(heatmap, builder.theme) if heatmap
+      heat = HeatScale.new(heatmap, builder.theme, axis_series.flat_map { |item| item.points.filter_map { |point| point[:value] } }) if heatmap
       right = heat.key_width if heat
       band = x_scale.is_a?(Scales::Band)
       right = [right, last_label_room(x_scale, x_label, width - left, x_options)].max unless band
       plot_width = width - right - left
-      gaps = [band ? x_ticks.length : x_ticks.length - 1, 1].max
-      tick_gap = [plot_width.to_f / gaps, 1].max
+      # Ticks can be closer together than an even share of the axis, which can go on after the last one.
+      x_scale.range = [0.0, 1.0]
+      gap = x_ticks.map { |tick| x_scale.map(tick) }.each_cons(2).map { |one, other| (other - one).abs }.min || 1.0
+      tick_gap = [plot_width * gap, 1].max
       longest_tick = x_ticks.map { |tick| TextMetrics.width(x_label.call(tick), 10) }.max.to_f
-      rotate_ticks = height >= 180 && longest_tick > tick_gap * 0.95
+      rotate_ticks = height >= 180 && longest_tick + 4 > tick_gap
       x_label_width = rotate_ticks ? [longest_tick, height * 0.5].min : longest_tick
       if rotate_ticks
         reach = (x_label_width * Math.sqrt(0.5)).ceil
         bottom += reach
         # Rotated labels lean to the left, so the first one needs room there.
-        inset = band ? 0.5 / gaps : 0
+        inset = band ? gap / 2 : 0
         left = ((reach + 12 - ((width - right) * inset)) / (1 - inset)).ceil.clamp(left, [left, 130].max)
         plot_width = width - right - left
-        tick_gap = [plot_width.to_f / gaps, 1].max
+        tick_gap = [plot_width * gap, 1].max
       end
       # A label at 45 degrees needs only its line height along the axis.
-      tick_stride = ((rotate_ticks ? 14 : longest_tick) / tick_gap).ceil.clamp(1, [x_ticks.length, 1].max)
+      tick_stride = ((rotate_ticks ? 14 : longest_tick + 4) / tick_gap).ceil.clamp(1, [x_ticks.length, 1].max)
       shown_ticks = x_ticks.each_index.select { |index| (index % tick_stride).zero? }
       raise ArgumentError, "chart dimensions are too small for labels or legend" if plot_width <= 0 || height - top - bottom <= 0
 
@@ -1525,6 +1527,22 @@ module Inkplot
          { type: :text, x: right + 8, y: y + 4, text:, fill: color, anchor: :start, size: 11 }]
       end
       [{ type: :line, class: "axis-line", points: [[right, top], [right, bottom]], stroke: color, width: 1 }, *marks]
+    end
+
+    def horizontal?(series) = series.any? { |item| banded?(item) && item.options[:horizontal] }
+
+    # All values that the x axis and the left y axis have to show.
+    def axis_values(builder, series)
+      if horizontal?(series)
+        positions = series.flat_map { |item| item.points.map { |point| point[:x] } }
+        return [plotted_values(series) + (series.any? { |item| item.options[:stacked] } ? stacked_totals(series) : []), positions]
+      end
+
+      left_series = series.reject { |item| item.options[:axis] == :y2 }
+      lines = builder.notes.flat_map { |note| { hline: [note[:value]], hspan: note[:ends] }.fetch(note[:type], []).compact }
+      lines = [] if series.any? { |item| item.type == :heatmap }
+      [series.flat_map { |item| item.points.flat_map { |point| [point[:x], point[:x0], point[:x1], point[:x2]].compact } },
+       plotted_values(left_series) + stacked_totals(left_series) + lines]
     end
 
     def banded?(item) = %i[bar box].include?(item.type)

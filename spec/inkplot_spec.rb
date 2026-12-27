@@ -54,6 +54,27 @@ RSpec.describe Inkplot do
       expect(inkplot("bar", "sales.csv", "--percent", "--log")).to eq(["inkplot: --percent and --log do not work together\n", 1])
     end
 
+    it "draws a chart for each value of a column, with the same axes and colors" do
+      File.write("sales.csv", "city,month,kind,sales\nTokyo,1,tea,10\nTokyo,2,tea,20\nTokyo,1,juice,5\nOsaka,1,juice,300\nOsaka,3,juice,200\n")
+      expect(inkplot("line", "sales.csv", "-x", "month", "-y", "sales", "-c", "kind", "--facet", "city", "-t", "All").last).to eq(0)
+      expect(texts("chart.svg").tally).to include("Tokyo" => 1, "Osaka" => 1, "All" => 1, "300" => 2, "3" => 2)
+      strokes = REXML::XPath.match(REXML::Document.new(File.read("chart.svg")), "//*[@class='mark-line']").map { |line| line.attributes["stroke"] }
+      # Osaka has only the second kind.
+      expect(strokes.last).to eq("#E69F00")
+
+      expect(inkplot("histogram", "sales.csv", "-y", "sales", "-f", "city", "--bins", "3").last).to eq(0)
+      expect(File.read("chart.svg").scan(/([\d.]+) to ([\d.]+): \d/).map { |low, high| (high.to_f - low.to_f).round }.uniq.length).to eq(1)
+      expect(inkplot("pie", "sales.csv", "-x", "kind", "-y", "sales", "-f", "city", "--combine", "sum").last).to eq(0)
+      expect(texts("chart.svg")).to include("tea (86%)", "tea (0%)", "juice (100%)")
+      expect(inkplot("heatmap", "sales.csv", "-x", "month", "-y", "kind", "--value", "sales", "-f", "city").last).to eq(0)
+      expect(texts("chart.svg").tally).to include("300" => be >= 2)
+      { "town" => "there is no column town; the columns are city, month, kind, sales", "sales" => "--facet needs a column that no other option uses" }.each do |name, message|
+        expect(inkplot("line", "sales.csv", "-y", "sales", "-f", name)).to eq(["inkplot: #{message}\n", 1])
+      end
+      many = (1..40).map { |index| "c#{index},1\n" }.join
+      expect(inkplot("line", "-f", "a", input: "a,b\n#{many}")).to eq(["inkplot: a has 40 values, and --facet draws at most 36 charts\n", 1])
+    end
+
     it "groups records by a column" do
       expect(inkplot("scatter", "-c", "kind", input: "x\ty\tkind\n1\t2\tred\n2\t3\tblue\n").last).to eq(0)
       expect(texts("chart.svg")).to include("red", "blue", "x", "y")
@@ -1292,6 +1313,32 @@ RSpec.describe Inkplot do
       [{}, { a: 0 }, { a: nil }].each { |data| expect { Inkplot.pie(data) }.to raise_error(ArgumentError, "a pie needs a positive value") }
       [1, -0.1, "0.5"].each { |hole| expect { Inkplot.pie({ a: 1 }, hole:) }.to raise_error(ArgumentError, /hole must be/) }
       expect { Inkplot.pie([1] * 8).to_svg(width: 300, height: 120) }.to raise_error(ArgumentError, /too small/)
+    end
+  end
+
+  describe ".grid with shared axes" do
+    let(:ticks) { ->(chart) { REXML::XPath.match(REXML::Document.new(chart.to_svg), "//text()").map(&:value).map(&:strip).reject(&:empty?) } }
+
+    it "gives all charts the same ranges and categories" do
+      charts = [Inkplot.bar({ "a" => 1, "b" => 2 }), Inkplot.bar({ "b" => 80, "c" => 90 })]
+      expect(ticks.call(Inkplot.grid(charts)).tally).to include("a" => 1, "b" => 2, "100" => 1)
+      expect(ticks.call(Inkplot.grid(charts, shared: true)).tally).to include("a" => 2, "b" => 2, "c" => 2, "100" => 2)
+      expect(charts.first.to_svg).to eq(Inkplot.bar({ "a" => 1, "b" => 2 }).to_svg)
+
+      sideways = [{ a: 1 }, { b: 90 }].map { |values| Inkplot.bar(values, horizontal: true) }
+      expect(ticks.call(Inkplot.grid(sideways, shared: true)).tally).to include("a" => 2, "b" => 2, "100" => 2)
+      [[charts.first, sideways.first], [charts.first, Inkplot.pie({ a: 1 })]].each do |mixed|
+        expect { Inkplot.grid(mixed, shared: true) }.to raise_error(ArgumentError, "shared axes need charts with marks, all upright or all horizontal")
+      end
+    end
+
+    it "keeps the labels of a time axis apart" do
+      months = (1..12).map { |month| format("2026-%02d", month) }
+      chart = Inkplot.plot(width: 300, height: 240) do |plot|
+        plot.x_axis(type: :time)
+        plot.line(months, months.each_index.to_a)
+      end
+      expect(chart.to_svg).to match(/rotate\(-?45/)
     end
   end
 

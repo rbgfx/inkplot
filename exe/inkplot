@@ -20,6 +20,7 @@ TYPES = {
   "area" => %i[color combine stacked percent log log_x min max reverse], "scatter" => %i[color trend log log_x min max reverse],
   "bar" => %i[color combine stacked percent horizontal show_values log min max reverse], "box" => %i[horizontal log min max reverse], "histogram" => %i[bins], "heatmap" => %i[value], "pie" => %i[combine]
 }.freeze
+MOST_FACETS = 36
 TIME = %r{\A\s*\d{4}[-/]\d{1,2}([-/]\d{1,2}([T\s]+\d.*)?)?\s*\z}
 
 USAGE = <<~TEXT.freeze
@@ -95,7 +96,35 @@ def combine(records, columns, ys, how)
   end
 end
 
+# Draws a chart for each value of a column, all with the same axes.
+def facets(type, records, options)
+  column = options.delete(:facet)
+  unknown = [column, *options.values_at(:x, :color, :value), *options[:y]].compact - records.flat_map(&:keys)
+  raise ArgumentError, "there is no column #{unknown.first}; the columns are #{records.flat_map(&:keys).uniq.join(", ")}" if unknown.any?
+  raise ArgumentError, "--facet needs a column that no other option uses" if [*options.values_at(:x, :color, :value), *options[:y]].include?(column)
+
+  groups = records.group_by { |record| record[column] }.transform_values { |rows| rows.map { |row| row.except(column) } }
+  groups.select! { |_, rows| (options[:value] || options[:y] || rows.first.keys).then { |names| Array(names).any? { |name| numbers?(rows, name) } } }
+  raise ArgumentError, "#{column} has #{groups.length} values, and --facet draws at most #{MOST_FACETS} charts" if groups.length > MOST_FACETS
+
+  # The whole chart explains what is missing.
+  return chart(type, records, options) if groups.empty?
+
+  across = Math.sqrt(groups.length).ceil
+  size = options[:width] ? { width: options[:width] / across, height: options[:height] / groups.length.fdiv(across).ceil } : { width: 320, height: 240 }
+  colors = records.map { |record| record[options[:color]] }.uniq if options[:color]
+  if type == "histogram"
+    bars = chart(type, records.map { |record| record.except(column) }, options).builder.series.first.points
+    options[:bins] = [*bars.map { |bar| bar[:x0] }, bars.last[:x1]]
+  end
+  names = records.map { |record| record[options[:x] || (record.keys - [column]).first] }.uniq if type == "pie"
+  charts = groups.map { |name, rows| chart(type, rows, { **options, **size, title: name.to_s, colors:, names: }) }
+  Inkplot.grid(charts, columns: across, title: options[:title], shared: type != "pie")
+end
+
 def chart(type, records, options)
+  return facets(type, records, options.dup) if options[:facet]
+
   columns = records.flat_map(&:keys).uniq
   named = [options[:x], options[:color], options[:value], *options[:y]].compact
   unknown = named - columns
@@ -133,6 +162,7 @@ def chart(type, records, options)
   raise ArgumentError, "--log-x needs a column with numbers; #{x} has none" if options[:log_x] && !numbers?(records, x)
   raise ArgumentError, text if ys.empty? || ys.none? { |column| numeric.include?(column) }
 
+  records = options[:names].map { |name| records.find { |record| record[x] == name } || { x => name, ys.first => 0 } } if type == "pie" && options[:names]
   return Inkplot.pie(records, x:, y: ys.first, **size, **options.slice(:title)) if type == "pie"
 
   axes = [x, (ys.first if ys.one? && !options[:percent])]
@@ -151,7 +181,9 @@ def chart(type, records, options)
       plot.x_axis(type: :time) if type != "bar" && records.all? { |record| record[x].is_a?(String) && record[x].match?(TIME) }
       groups = options[:color] ? records.group_by { |record| record[options[:color]] } : { nil => records }
       groups.each do |group, rows|
-        ys.each { |y| plot.public_send(type, rows, x:, y:, label: [group, (y if ys.length > 1 || group.nil?)].compact.join(" "), **marks) }
+        # Each value has the same color in all charts, also where another one is missing.
+        color = options[:colors] && ys.one? ? { color: Inkplot::Theme.series_color(options[:colors].index(group), options[:theme] || :light) } : {}
+        ys.each { |y| plot.public_send(type, rows, x:, y:, label: [group, (y if ys.length > 1 || group.nil?)].compact.join(" "), **marks, **color) }
       end
     end
   end
@@ -163,6 +195,7 @@ parser = OptionParser.new(USAGE) do |opts|
   opts.on("-x", "--x COLUMN", String, "Column of the positions or names; the first one by default") { |value| options[:x] = value }
   opts.on("-y", "--y COLUMN,...", Array, "Columns of the values; all with numbers by default") { |value| options[:y] = value }
   opts.on("-c", "--color COLUMN", String, "Draw each value of this column in its own color") { |value| options[:color] = value }
+  opts.on("-f", "--facet COLUMN", String, "Draw a chart for each value of this column, all with the same axes") { |value| options[:facet] = value }
   opts.on("--value COLUMN", String, "Column of the cells in a heatmap") { |value| options[:value] = value }
   opts.on("-o", "--output FILE", "SVG or PNG file, or - for a PNG on the standard output; chart.svg by default") { |value| output = value }
   opts.on("-t", "--title TEXT") { |value| options[:title] = value }

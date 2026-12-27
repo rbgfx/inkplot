@@ -329,6 +329,12 @@ report.save("report.png", scale: 2)
 
 Each chart keeps its theme. A column is as wide as its widest chart, and a row as high as its highest one, so the charts line up. Pass `width:` and `height:` to `save` or `to_svg` to fit the whole grid into another size.
 
+With `shared: true`, all charts of the grid have the same axes, so that their marks can be compared. Heatmaps then share their colors, too. The command does this for each value of a column with `--facet`:
+
+```sh
+inkplot line sales.csv -x month -y sales --color product --facet city -o cities.svg
+```
+
 The [gallery](examples/gallery/README.md) contains 27 runnable examples. Regenerate its SVG previews with:
 
 ```sh

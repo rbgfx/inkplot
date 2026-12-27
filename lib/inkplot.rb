@@ -66,8 +66,8 @@ module Inkplot
     # With hole: 0.6, the pie is a ring.
     def pie(data, values = nil, x: nil, y: nil, **) = Pie.new(Data.points(data, values, x:, y:), **)
 
-    # Arranges charts in rows, from left to right.
-    def grid(charts, columns: 2, title: nil) = Grid.new(charts, columns:, title:)
+    # Arranges charts in rows, from left to right. With shared, all of them have the same axes.
+    def grid(charts, columns: 2, title: nil, shared: false) = Grid.new(charts, columns:, title:, shared:)
 
     def sparkline(values)
       values = values.filter_map { |value| Data.number(value) }
