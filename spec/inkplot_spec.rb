@@ -143,6 +143,22 @@ RSpec.describe Inkplot do
       end
     end
 
+    it "reads amounts in the strings of JSON" do
+      expect(inkplot("bar", input: '[{"name": "007", "v": "$1,200"}, {"name": "b", "v": "12.5"}]').last).to eq(0)
+      expect(File.read("chart.svg")).to include("007: 1200", "b: 12.5")
+    end
+
+    it "draws a single column in the order of its rows" do
+      expect(inkplot("line", "--points", input: "3\n5\n4\n").last).to eq(0)
+      expect(File.read("chart.svg")).to include("2: 5", "3: 4")
+      expect(inkplot("bar", input: %({"size": 3}\n{"size": 3})).last).to eq(0)
+      expect(texts("chart.svg")).to include("1", "2", "size")
+      # The names of these rows can be counted.
+      expect(inkplot("bar", "--combine", "count", input: "size\n3\n3\n4\n").last).to eq(0)
+      expect(File.read("chart.svg")).to include("3: 2", "4: 1")
+      expect(inkplot("bar", input: "name\na\nb\n")).to eq(["inkplot: no column has numbers\n", 1])
+    end
+
     it "separates the thousands of large values" do
       expect(inkplot("bar", input: "a,b\nx,30000\ny,20000\n").last).to eq(0)
       expect(texts("chart.svg")).to include("30,000")

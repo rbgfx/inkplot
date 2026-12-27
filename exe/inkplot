@@ -42,7 +42,7 @@ def read_records(path)
   # Excel in Japanese saves CSV files in this encoding.
   text = text.encode(Encoding::UTF_8, Encoding::Windows_31J) unless text.valid_encoding?
   text = text.delete_prefix("\uFEFF")
-  return json_records(parse_json(text)) if text.lstrip.start_with?("[", "{")
+  return json_records(parse_json(text)).map { |record| record.transform_values { |value| amount(value) } } if text.lstrip.start_with?("[", "{")
 
   first = text.each_line.find { |line| !line.match?(BORDER) }.to_s
   separator = [",", "\t", ";", "|"].max_by { |character| first.count(character) }
@@ -56,6 +56,11 @@ def read_records(path)
   end
   names = Array.new([names.length, *rows.map(&:length)].max) { |index| names[index] || "column #{index + 1}" }
   rows.map { |row| names.zip(row.map { |field| field && (read_number(field, separator) || field) }).to_h }
+end
+
+# Reads amounts such as "$1,200" in JSON too. Other strings stay as they are, because "007" may be a name.
+def amount(value)
+  (value.is_a?(String) && !Inkplot::Data.number(value) && read_number(value, ",")) || value
 end
 
 def csv_rows(text, separator)
@@ -111,6 +116,13 @@ def json_records(data)
   return data if data.all?(Hash)
 
   data.each_with_index.map { |value, index| { "index" => index, "value" => value } }
+end
+
+# The values of a single column are drawn in the order of their rows.
+def number_rows(records)
+  return records unless records.all? { |record| record.length == 1 } && numbers?(records, records.first.keys.first)
+
+  records.each.with_index(1).map { |record, row| { "row" => row, **record } }
 end
 
 def numbers?(records, column) = records.any? { |record| Inkplot::Data.number(record[column]) }
@@ -208,7 +220,7 @@ def chart(type, records, options)
     ys = numeric = ["count"] if options[:combine] == :count
   elsif type == "pie" || (type == "bar" && !options[:stacked])
     repeated = records.map { |record| record.values_at(*names) }.tally.find { |_, count| count > 1 }&.first
-    raise ArgumentError, "#{repeated.join(", ")} is in more than one row; add --combine sum, mean, or count" if repeated
+    raise ArgumentError, "#{repeated.map { |name| name.to_s.empty? ? "a blank name" : name }.join(", ")} is in more than one row; add --combine sum, mean, or count" if repeated
   end
   raise ArgumentError, "--log-x needs a column with numbers; #{x} has none" if options[:log_x] && !numbers?(records, x)
   raise ArgumentError, text if ys.empty? || ys.none? { |column| numeric.include?(column) }
@@ -327,6 +339,7 @@ begin
   records = read_records(path || "-")
   raise ArgumentError, "the data have no rows" if records.empty?
 
+  records = number_rows(records) unless %w[histogram box heatmap].include?(type) || options[:x] || options[:combine]
   chart = chart(type, records, options)
   output == "-" ? $stdout.binmode.write(chart.to_png) : puts(chart.save(output))
 rescue OptionParser::ParseError, ArgumentError, SystemCallError, EncodingError, JSON::ParserError, LoadError => e

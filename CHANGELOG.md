@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Draw a single column of numbers in the order of its rows in the `inkplot` command, for example `seq 1 10 | inkplot line`.
 - Read JSON Lines, the tables of Markdown, `psql`, and MySQL, and amounts such as `$1,200` in the `inkplot` command.
 - Draw files of more than 50 KB with YJIT on Ruby 3.3 or newer in the `inkplot` command. A PNG line chart of 10,000 rows takes about half the time.
 - Use the fonts that `Inkplot.config.font` names in SVG files too. Only their widths were used.
