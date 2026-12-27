@@ -57,7 +57,7 @@ curl -s https://example.com/data.json | inkplot histogram -y duration --bins 20
 inkplot line temperatures.csv -o - | termvas view -
 ```
 
-The types are `line`, `step`, `area`, `scatter`, `bar`, `box`, `histogram`, `heatmap`, and `pie`. The first column gives the positions or names, and all other columns with numbers give the values. `-x` and `-y` choose other columns. Dates such as `2026-11-30` get a time axis, and `14,047,594` and `7.5%` are numbers. `--log` and `--log-x` make logarithmic axes, `--min` and `--max` set the ends of the axis for the values, and `--reverse` turns that axis around. PNG files need the gems in [PNG output](#png-output). `-o -` writes a PNG to the standard output, so [Termvas](https://github.com/rbgfx/termvas) can show the chart in the terminal. `inkplot --help` lists all options.
+The types are `line`, `step`, `area`, `scatter`, `bar`, `box`, `histogram`, `heatmap`, and `pie`. The first column gives the positions or names, and all other columns with numbers give the values. `-x` and `-y` choose other columns. Dates such as `2026-11-30` get a time axis, and `14,047,594` and `7.5%` are numbers. `--stacked` puts bars or areas on top of each other, and `--percent` draws their shares of the sum. `--log` and `--log-x` make logarithmic axes, `--min` and `--max` set the ends of the axis for the values, and `--reverse` turns that axis around. PNG files need the gems in [PNG output](#png-output). `-o -` writes a PNG to the standard output, so [Termvas](https://github.com/rbgfx/termvas) can show the chart in the terminal. `inkplot --help` lists all options.
 
 ## Builder options
 
@@ -135,6 +135,12 @@ Inkplot.area(requests, x: :day, y: :count, color: :service, stacked: true).save(
 ```
 
 In the builder, pass `stacked: true` to each `plot.bar` or `plot.area`. The first one is at the bottom. A stacked area without a value at some position counts as 0 there.
+
+`stacked: :percent` draws the share of each part instead, so that all bars are equally long:
+
+```ruby
+Inkplot.bar(requests, x: :day, y: :count, color: :service, stacked: :percent, show_values: true).save("shares.svg")
+```
 
 ### Values on bars
 

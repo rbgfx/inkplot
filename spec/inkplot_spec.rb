@@ -41,6 +41,18 @@ RSpec.describe Inkplot do
       expect([image.width, image.height, status.exitstatus, Dir.children(".")]).to eq([200, 150, 0, []])
     end
 
+    it "draws shares of a sum" do
+      File.write("sales.csv", "quarter,shop,web\nQ1,30000,10000\nQ2,20000,20000\n")
+
+      expect(inkplot("bar", "sales.csv", "--percent", "--show-values")).to eq(["chart.svg\n", 0])
+      expect(texts("chart.svg")).to include("0%", "100%", "75%", "25%", "shop", "web")
+      expect(inkplot("area", "--percent", "--max", "40", input: "x,a,b\n1,2,3\n2,3,4\n").last).to eq(0)
+      expect(texts("chart.svg")).to include("40%")
+      expect(texts("chart.svg")).not_to include("60%")
+      expect(inkplot("line", "sales.csv", "--percent")).to eq(["inkplot: line charts do not use --percent\n", 1])
+      expect(inkplot("bar", "sales.csv", "--percent", "--log")).to eq(["inkplot: --percent and --log do not work together\n", 1])
+    end
+
     it "groups records by a column" do
       expect(inkplot("scatter", "-c", "kind", input: "x\ty\tkind\n1\t2\tred\n2\t3\tblue\n").last).to eq(0)
       expect(texts("chart.svg")).to include("red", "blue", "x", "y")
@@ -617,6 +629,51 @@ RSpec.describe Inkplot do
     expect(Inkplot.plot { |plot| plot.band([1, 2], [0, 40], [50, 60]) }.to_image.width).to eq(640)
     expect { Inkplot.plot { |plot| plot.band([1, 2], [0, 40]) } }.to raise_error(ArgumentError, /low and high/)
     expect { Inkplot.plot { |plot| plot.band(records, x: :day, low: :min, high: :top) } }.to raise_error(ArgumentError, /no column :top/)
+  end
+
+  describe "shares of a sum" do
+    let(:rows) { [["Mon", "Web", 30], ["Mon", "Api", 10], ["Tue", "Web", 5], ["Tue", "Api", 0], ["Wed", "Web", 1], ["Wed", "Api", 999]].map { |day, source, count| { day:, source:, count: } } }
+
+    it "fill the whole height with stacked: :percent" do
+      scene = Inkplot.bar(rows, x: :day, y: :count, color: :source, stacked: :percent, show_values: true).scene(width: 640, height: 360)
+      bars = scene.marks.select { |mark| mark[:class] == "bar-mark" }
+      heights = bars.map { |bar| bar[:height].round(6) }
+      top, bottom = scene.clip.values_at(1, 3)
+
+      expect(heights.first(3).zip(heights.last(3)).map(&:sum)).to all(be_within(0.001).of(bottom - top))
+      expect(heights[0]).to be_within(0.001).of((bottom - top) * 0.75)
+      expect(bars[0][:title]).to eq("Web\nMon: 30 (75%)")
+      expect(bars[2][:title]).to eq("Web\nWed: 1 (<1%)")
+      expect(scene.marks.select { |mark| mark[:class] == "bar-value" }.map { |mark| mark[:text] }).to eq(%w[75% 100% 25% 100%])
+      expect(scene.elements.filter_map { |element| element[:text] }).to include("0%", "50%", "100%")
+    end
+
+    it "work for horizontal bars and for areas" do
+      bars = Inkplot.bar(rows, x: :day, y: :count, color: :source, stacked: :percent, horizontal: true).scene(width: 640, height: 360)
+      expect(bars.marks.select { |mark| mark[:class] == "bar-mark" }.map { |bar| bar[:x] + bar[:width] }.max).to be_within(0.001).of(bars.clip[2])
+
+      areas = Inkplot.plot do |plot|
+        plot.area([1, 2, 3], [2, 4, 0], stacked: :percent)
+        plot.area([1, 3], [6, 0], stacked: :percent)
+      end
+      expect(areas.to_svg).to include(">100%<")
+      narrow = Inkplot.plot do |plot|
+        plot.y_axis(max: 0.02)
+        plot.area([1, 2], [1, 2], stacked: :percent)
+        plot.area([1, 2], [99, 98], stacked: :percent)
+      end
+      expect(narrow.to_svg).to include(">0.5%<", ">1.5%<")
+    end
+
+    it "need values of 0 or more, and all stacked marks" do
+      expect { Inkplot.bar(%w[A], [-1], stacked: :percent).to_svg }.to raise_error(ArgumentError, /0 or more/)
+      expect { Inkplot.bar(%w[A], [1], stacked: :share) }.to raise_error(ArgumentError, /true, false, or :percent/)
+      mixed = Inkplot.plot do |plot|
+        plot.bar(%w[A], [1], stacked: true)
+        plot.bar(%w[A], [1], stacked: :percent)
+      end
+      expect { mixed.to_svg }.to raise_error(ArgumentError, /all stacked marks/)
+    end
   end
 
   it "makes room for the sum of stacked areas" do

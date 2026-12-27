@@ -15,10 +15,10 @@ module Inkplot
     def legend: (?position: Symbol) -> Hash[Symbol, Symbol]
     def line: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?error: error, ?dash: bool, ?gaps: Symbol, ?cap: Symbol, ?join: Symbol, ?points: bool, ?axis: Symbol, **untyped options) -> Builder
     def scatter: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?size: untyped, ?radius: Numeric, ?opacity: Numeric, ?trend: bool, ?error: error, ?axis: Symbol, **untyped options) -> Builder
-    def area: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?stacked: bool, ?axis: Symbol, **untyped options) -> Builder
+    def area: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?stacked: bool | :percent, ?axis: Symbol, **untyped options) -> Builder
     def band: (untyped data, ?untyped lows, ?untyped highs, ?x: untyped, ?low: untyped, ?high: untyped, ?label: String?, ?color: String?, ?axis: Symbol, **untyped options) -> Builder
     def step: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?points: bool, ?axis: Symbol, **untyped options) -> Builder
-    def bar: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?horizontal: bool, ?stacked: bool, ?error: error, ?axis: Symbol, **untyped options) -> Builder
+    def bar: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?label: String?, ?color: String?, ?horizontal: bool, ?stacked: bool | :percent, ?error: error, ?axis: Symbol, **untyped options) -> Builder
     def box: (untyped categories, ?untyped values, ?label: String?, ?color: String?, ?horizontal: bool, ?axis: Symbol) -> Builder
     def heatmap: (untyped data, ?x: untyped, ?y: untyped, ?value: untyped, ?color: String?, ?format: (Symbol | ^(Float) -> untyped)?) -> Builder
     def histogram: (Array[untyped] values, ?bins: Symbol | Integer | Array[Numeric], ?label: String?, ?color: String?, ?axis: Symbol) -> Builder
@@ -49,8 +49,8 @@ module Inkplot
   def self.plot: (?width: Integer, ?height: Integer, ?theme: Symbol, **untyped options) { (Builder) -> void } -> Chart
   def self.line: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?error: error, ?color: untyped, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
   def self.scatter: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?size: untyped, ?radius: Numeric, ?opacity: Numeric, ?trend: bool, ?error: error, ?color: untyped, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
-  def self.area: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?stacked: bool, ?color: untyped, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
-  def self.bar: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?error: error, ?horizontal: bool, ?stacked: bool, ?color: untyped, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
+  def self.area: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?stacked: bool | :percent, ?color: untyped, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
+  def self.bar: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?error: error, ?horizontal: bool, ?stacked: bool | :percent, ?color: untyped, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
   def self.box: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?horizontal: bool, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
   def self.heatmap: (untyped data, ?x: untyped, ?y: untyped, ?value: untyped, ?color: String?, ?format: (Symbol | ^(Float) -> untyped)?, ?title: String?, ?x_label: String?, ?y_label: String?, **untyped options) -> Chart
   def self.pie: (untyped data, ?untyped values, ?x: untyped, ?y: untyped, ?hole: Numeric, ?title: String?, **untyped options) -> Chart

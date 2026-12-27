@@ -864,6 +864,7 @@ module Inkplot
 
       unknown = options.keys - MARK_OPTIONS.fetch(type)
       raise ArgumentError, "#{type} has no option #{unknown.map(&:inspect).join(", ")}; it takes label, color, #{MARK_OPTIONS.fetch(type).join(", ")}" if unknown.any?
+      raise ArgumentError, "stacked must be true, false, or :percent" if options[:stacked].is_a?(Symbol) && options[:stacked] != :percent
       raise ArgumentError, "error bars cannot be drawn on stacked bars" if options[:stacked] && points.any? { |point| point[:low] }
 
       options[:axis] = (options[:axis] || :y).to_sym
@@ -1024,7 +1025,13 @@ module Inkplot
       end
     end
 
-    def point(point, label, separator: ": ") = [label, point.values_at(:x, :y).map { |number| value(number) }.join(separator)].compact.join("\n")
+    def point(point, label, separator: ": ")
+      text = [point[:x], point[:whole] || point[:y]].map { |number| value(number) }.join(separator)
+      text += " (#{share(point[:y])})" if point[:whole]
+      [label, text].compact.join("\n")
+    end
+
+    def share(value) = value.positive? && value < 0.005 ? "<1%" : "#{(value * 100).round}%"
 
     # Bin edges are rounded to a hundredth of the bin.
     def bin(point, label)
@@ -1107,7 +1114,7 @@ module Inkplot
       height = Integer(height)
       raise ArgumentError, "chart dimensions must be at least 120×100" if width < 120 || height < 100
 
-      series = builder.series
+      series = with_shares(builder.series)
       raise ArgumentError, "chart has no data marks" if series.empty?
 
       warn "Inkplot cycles its eight-color palette after eight series." if series.length > Theme::PALETTE.length
@@ -1127,8 +1134,9 @@ module Inkplot
       end
       heatmap = series.first if series.first.type == :heatmap
       y_values += builder.notes.flat_map { |note| { hline: [note[:value]], hspan: note[:ends] }.fetch(note[:type], []).compact } unless horizontal || heatmap
-      x_options = builder.x_options
-      y_options = builder.y_options
+      x_options = horizontal ? percent_axis(builder.x_options, series) : builder.x_options
+      y_options = horizontal ? builder.y_options : percent_axis(builder.y_options, left_series)
+      y2_options = percent_axis(builder.y2_options, right_series)
       if horizontal
         x_values.concat(value_label_room(series, x_options, width - 140))
       else
@@ -1137,8 +1145,8 @@ module Inkplot
       x_scale = build_scale(x_values, x_options, :x, series)
       y_scale = build_scale(y_values, y_options, :y, left_series)
       if right_series.any?
-        y2_values = plotted_values(right_series) + stacked_totals(right_series) + value_label_room(right_series, builder.y2_options, height - 90)
-        y2_scale = build_scale(y2_values, builder.y2_options, :y, right_series)
+        y2_values = plotted_values(right_series) + stacked_totals(right_series) + value_label_room(right_series, y2_options, height - 90)
+        y2_scale = build_scale(y2_values, y2_options, :y, right_series)
       end
       x_label = x_options[:format] || x_scale.method(:format)
       y_label = y_options[:format] || y_scale.method(:format)
@@ -1158,7 +1166,7 @@ module Inkplot
       legend_beside = show_legend && !LEGENDS_OVER_PLOT.include?(builder.legend_options[:position])
       right = legend_beside ? legend_width + 18 : 18
       if y2_scale
-        y2_label = builder.y2_options[:format] || y2_scale.method(:format)
+        y2_label = y2_options[:format] || y2_scale.method(:format)
         y2_ticks = ticks(y2_scale).map { |tick| [tick, TextMetrics.fit(y2_label.call(tick), [106, (width * 0.4).floor].max, 11)] }
         y2_room = y2_ticks.map { |_, text| TextMetrics.width(text, 11) }.max.to_f.ceil + (builder.y2_label_text ? 32 : 14)
         right = legend_beside ? right + y2_room : [right, y2_room].max
@@ -1189,7 +1197,7 @@ module Inkplot
 
       x_scale.range = axis_range([left, width - right], x_options)
       y_scale.range = axis_range([height - bottom, top], y_options)
-      y2_scale&.range = axis_range([height - bottom, top], builder.y2_options)
+      y2_scale&.range = axis_range([height - bottom, top], y2_options)
       clip = [left, top, width - right, height - bottom]
       marks = []
       elements = [{ type: :rect, x: 0, y: 0, width:, height:, fill: colors[:background] }]
@@ -1235,7 +1243,7 @@ module Inkplot
       bars = series.select { |item| banded?(item) }
       bar_index = 0
       y_scales = { y: y_scale, y2: y2_scale }
-      value_formats = { y: horizontal ? x_options : y_options, y2: builder.y2_options }.transform_values { |options| value_format(options) }
+      value_formats = { y: horizontal ? x_options : y_options, y2: y2_options }.transform_values { |options| value_format(options) }
       area_layers = stacked_layers(series, x_scale)
       positive_stack = Hash.new(0.0)
       negative_stack = Hash.new(0.0)
@@ -1562,7 +1570,7 @@ module Inkplot
       { type: :text, x:, y:, text: note[:text], anchor: { 1 => :start, 0 => :middle, -1 => :end }.fetch(side), size: 11 }
     end
 
-    def value_format(options) = options[:format] || Ticks.method(:number_label)
+    def value_format(options) = options[:value_format] || options[:format] || Ticks.method(:number_label)
 
     # Values just beyond the longest bars, which leave room for their labels on an axis without explicit limits.
     def value_label_room(series, options, length)
@@ -1716,7 +1724,38 @@ module Inkplot
       scale.ticks
     end
 
+    # Replaces the values of marks with `stacked: :percent` by their shares of the sum at their position.
+    def with_shares(series)
+      parts, others = series.select { |item| item.options[:stacked] }.partition { |item| item.options[:stacked] == :percent }
+      return series if parts.empty?
+
+      raise ArgumentError, "all stacked marks need stacked: :percent, or none of them" if others.any?
+
+      values = parts.flat_map { |item| item.points.select { |point| point[:y] }.map { |point| [[item.type, point[:x]], point[:y]] } }
+      raise ArgumentError, "stacked: :percent needs values of 0 or more" if values.any? { |_, value| value.negative? }
+
+      sums = values.group_by(&:first).transform_values { |pairs| pairs.sum(&:last).to_f }
+      series.map do |item|
+        next item unless parts.include?(item)
+
+        points = item.points.map do |point|
+          sum = sums[[item.type, point[:x]]] if point[:y]
+          point.merge(y: (point[:y] / sum if sum&.positive?), whole: point[:y])
+        end
+        item.dup.tap { |copy| copy.points = points }
+      end
+    end
+
+    def percent_axis(options, series)
+      return options if options[:format] || series.none? { |item| item.options[:stacked] == :percent }
+
+      options.merge(format: Ticks.method(:percent_label), value_format: Tooltip.method(:share))
+    end
+
     def stacked_totals(series)
+      # Shares add up to one, but not exactly.
+      return [0.0, 1.0] if series.any? { |item| item.options[:stacked] == :percent }
+
       series.select { |item| %i[bar area].include?(item.type) && item.options[:stacked] }
             .flat_map { |item| item.points.map { |point| [[item.type, point[:x]], point[:y] || 0] } }.group_by(&:first).values.flat_map do |values|
         [values.sum { |_, value| [value, 0].max }, values.sum { |_, value| [value, 0].min }]

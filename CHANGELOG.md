@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Draw the shares of a sum with `stacked: :percent` in `bar` and `area`, or `--percent` in the command. All bars are then equally long.
 - Write a PNG to the standard output with `inkplot … -o -`, for example for `| termvas view -`, which shows it in the terminal.
 - Read `14,047,594` and `7.5%` as numbers in the `inkplot` command, tables with semicolons and decimal commas, and tables without a row of names.
 - Put the names of the columns on the right axes with `--horizontal`. They were swapped.
