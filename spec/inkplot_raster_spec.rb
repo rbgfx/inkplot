@@ -187,6 +187,21 @@ RSpec.describe "Inkplot PNG output" do
     expect(image.bytes.unpack("N*").count(0x234567FF)).to be > 500
   end
 
+  it "measures text with the chosen font" do
+    skip "tessel and glyphic are not on the load path" unless raster_dependencies?
+
+    previous_font = Inkplot.config.font
+    Dir.mktmpdir do |directory|
+      path = File.join(directory, "wide.bdf")
+      File.write(path, "STARTFONT 2.1\nFONT_ASCENT 1\nFONT_DESCENT 0\nSTARTCHAR A\nENCODING 65\nDWIDTH 20 0\nBBX 1 1 0 0\nBITMAP\n80\nENDCHAR\nENDFONT\n")
+      Inkplot.config.font = path
+      wide = Inkplot.plot { |plot| plot.y_axis(format: ->(_) { "A" * 5 }).then { plot.line([1, 2]) } }
+      expect(wide.scene(width: 640, height: 360).clip.first).to eq((5 * 20) + 14)
+    end
+  ensure
+    Inkplot.config.font = previous_font
+  end
+
   it "names the chosen installed fonts in SVG files, but not font files" do
     previous_font = Inkplot.config.font
     allow(Inkplot::TextMetrics).to receive(:font_for).and_return(Struct.new(:line_height) { def measure(text) = [text.length * 6, 12] }.new(12))
@@ -208,6 +223,9 @@ RSpec.describe "Inkplot PNG output" do
     Inkplot.config.font = nil
     unicode_chart = Inkplot.plot(title: "日本語 a日") { |plot| plot.line([0, 1], [1, 2]) }
     expect { unicode_chart.to_png }.to output(/\AInkplot draws \? for 日 本 語 in PNG files; set Inkplot\.config\.font to a font with these characters\.( Find one with: glyphic fonts --for '日本語')?\n\z/).to_stderr
+    many = Inkplot.plot(title: "一二三四五六七八九十百千") { |plot| plot.line([0, 1], [1, 2]) }
+    expect { many.to_png }.to output(/ for 一 二 三 四 五 六 七 八 九 十 in PNG files; [^百]*\z/).to_stderr
+    expect { Inkplot.plot(title: "é") { |plot| plot.line([0, 1], [1, 2]) }.to_png }.not_to output.to_stderr
   ensure
     Inkplot.config.font = previous_font
   end

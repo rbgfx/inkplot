@@ -122,4 +122,88 @@ RSpec.describe "The layout of Inkplot charts" do
     expect(marks.select { |mark| mark[:type] == :text }.map { |mark| mark.values_at(:text, :x, :y, :anchor, :size) }).to eq([["level", 618, 184, :end, 11], ["time", 336, 30, :start, 11]])
     expect(marks.first(2).map { |mark| [mark[:points].transpose.map(&:minmax), mark[:opacity]] }).to eq([[[[42, 622], [172.0, 264.4]], 0.15], [[[332.0, 622], [18, 326]], 0.15]])
   end
+
+  # The labels of the ticks on one side of the plot, from the lowest value on.
+  def tick_texts(axis, &)
+    drawn = scene(&)
+    ticks = drawn.elements.select { |element| element[:type] == :text && (axis == :x ? element[:size] == 10 : element[:anchor] == { y: :end, y2: :start }[axis]) }
+    ticks.sort_by { |tick| axis == :x ? tick[:x] : -tick[:y] }.map { |tick| tick[:text] }
+  end
+
+  it "extends an axis when the value of a bar needs the room" do
+    # 18 of 270 pixels are for the text above a bar, so it fits up to 10 / (1 + 18 / 270) = 9.375.
+    highest = lambda do |value, axis|
+      tick_texts(axis) do |plot|
+        plot.line(["a"], [value]) if axis == :y2
+        plot.bar(["a"], [value], show_values: true, axis:)
+      end
+    end
+    %i[y y2].each { |axis| expect([9.374, 9.376].map { |value| highest.call(value, axis).last }).to eq(%w[10 15]) }
+    expect([-9.374, -9.376].map { |value| highest.call(value, :y).first }).to eq(%w[-10 -15])
+    # A text of five letters takes 5 * 6.38 + 10 of 500 pixels beside a bar, so it fits up to 9.2268.
+    ticks = lambda do |value|
+      tick_texts(:x) { |plot| plot.x_axis(format: letters(5)).then { plot.bar(["a"], [value], show_values: true, horizontal: true) } }.length
+    end
+    # Steps of five up to 10 or 15.
+    expect([9.226, 9.2275].map(&ticks)).to eq([3, 4])
+  end
+
+  it "adds up stacked bars only, and leaves other marks beside shares as they are" do
+    longest = ->(**options) { tick_texts(:x) { |plot| [3, 4].each { |value| plot.bar(["a"], [value], horizontal: true, **options) } }.last }
+    expect([longest.call, longest.call(stacked: true)]).to eq(%w[4 8])
+    # 3.3 / 8.7 + 5.4 / 8.7 is a little more than one.
+    expect(tick_texts(:y) { |plot| [3.3, 5.4].each { |value| plot.bar(["a"], [value], stacked: :percent) } }.last).to eq("100%")
+    drawn = scene do |plot|
+      plot.bar(%w[a b], [1, 2], stacked: :percent)
+      plot.line(%w[a b], [0.25, 0.5])
+    end
+    height = drawn.clip[3] - drawn.clip[1]
+    line = drawn.marks.find { |mark| mark[:class] == "mark-line" }
+    expect(line[:points].map { |_, y| (drawn.clip[3] - y) / height }).to eq([0.25, 0.5])
+  end
+
+  it "leaves room for the last label of the x axis, also when the axis goes on behind it" do
+    right = ->(**options) { margins { |plot| plot.x_axis(format: letters(20), **options).then { plot.line([0, 10], [1, 2]) } }[2] }
+    # Half of 116 pixels and four more. The axis ends a 21st of 598 pixels behind the last tick, which moves with the margin.
+    expect(right.call(min: 0, max: 10)).to eq(62)
+    expect(right.call(min: 0, max: 10.5)).to eq(((62 - (598 / 21.0)) * 21 / 20).ceil)
+    expect(right.call(min: -0.5, max: 10, reverse: true)).to eq(((62 - (598 / 21.0)) * 21 / 20).ceil)
+  end
+
+  it "draws spans from the edge of a logarithmic axis, but not beside the categories" do
+    spans = lambda do |&block|
+      drawn = scene(&block)
+      drawn.marks.select { |mark| mark[:class] == "span" }.map { |mark| mark[:points].transpose.map(&:minmax).flatten.map(&:round) }
+    end
+    logarithmic = spans.call do |plot|
+      plot.y_axis(scale: :log, min: 1, max: 100)
+      plot.line([1, 100])
+      plot.hspan(0..10)
+    end
+    expect(logarithmic).to eq([[42, 622, 172, 326]])
+    categories = spans.call do |plot|
+      plot.bar(%w[a b], [1, 2])
+      plot.vspan("a".."a")
+      plot.vspan(1..2)
+      plot.vspan("c"..)
+    end
+    expect(categories).to eq([[42, 332, 18, 326]])
+  end
+
+  it "keeps the rows of a heatmap when a rule names another place" do
+    rows = tick_texts(:y) do |plot|
+      plot.heatmap({ "a" => { "x" => 1 }, "b" => { "x" => 2 } })
+      plot.hline(5)
+    end
+    expect(rows).to contain_exactly("a", "b")
+  end
+
+  it "rejects bars beside a histogram on the other axis" do
+    expect do
+      scene do |plot|
+        plot.histogram([1, 2])
+        plot.bar([1, 2], [1, 2], axis: :y2)
+      end
+    end.to raise_error(ArgumentError, /histogram cannot share/)
+  end
 end
