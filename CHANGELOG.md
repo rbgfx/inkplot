@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Print errors of the command also with `RUBYOPT=-W0`, which turns warnings off.
+- Draw the cells of a heatmap with many columns without gaps. With 300 columns almost half of each row was empty, and with more columns than pixels all of it. Bars take the exact width of their categories too.
 
 ## [0.10.0] - 2026-12-28
 

@@ -484,7 +484,7 @@ module Inkplot
         @range[0] + ((index + 0.5) * (@range[1] - @range[0]) / @domain.length)
       end
 
-      def bandwidth = (@range[1] - @range[0]).abs / [@domain.length, 1].max
+      def bandwidth = (@range[1] - @range[0]).abs.fdiv([@domain.length, 1].max)
       def format(value) = value.to_s
     end
 
