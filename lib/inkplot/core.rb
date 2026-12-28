@@ -157,7 +157,6 @@ module Inkplot
               else
                 raise ArgumentError, "bins must be :auto, a positive Integer, or an increasing edge Array"
               end
-      count = count.clamp(1, values.length) if bins == :auto
       span = high - low
       return whole_number_edges(values) if bins == :auto && span / count < 2 && values.all? { |value| value == value.floor && value.abs < 1e15 }
 
@@ -380,8 +379,6 @@ module Inkplot
         low = limit(options[:min], low, "minimum")
         high = limit(options[:max], high, "maximum")
         if low == high
-          raise ArgumentError, "linear axis minimum must be less than maximum" if options[:min] && options[:max]
-
           low -= low.zero? ? 1 : low.abs * 0.1 if options[:min].nil?
           high += high.zero? ? 1 : high.abs * 0.1 if options[:max].nil?
         end
@@ -435,7 +432,6 @@ module Inkplot
         high ||= 10.0
         low = axis_limit(options[:min], low, "minimum")
         high = axis_limit(options[:max], high, "maximum")
-        raise ArgumentError, "log axis limits must be positive" unless low.positive? && high.positive?
         raise ArgumentError, "log axis minimum must be less than maximum" if low == high && options[:min] && options[:max]
 
         high = low * 10 if low == high
@@ -512,13 +508,11 @@ module Inkplot
           validate_bound(options[:min], "minimum")
 
           low = timestamp(options[:min])
-          raise ArgumentError, "time axis minimum must be a Time or Date" unless low
         end
         if options[:max]
           validate_bound(options[:max], "maximum")
 
           high = timestamp(options[:max])
-          raise ArgumentError, "time axis maximum must be a Time or Date" unless high
         end
         if low == high
           raise ArgumentError, "time axis minimum must be less than maximum" if options[:min] && options[:max]
@@ -635,10 +629,6 @@ module Inkplot
       end
 
       text.to_s.each_char.sum { |character| character.bytesize < 3 ? size * 0.58 : size }
-    rescue LoadError
-      raise if Inkplot.config.font
-
-      text.to_s.length * size * 0.58
     end
 
     # Shortens text with an ellipsis so that it fits into the given width.
