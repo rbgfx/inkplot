@@ -87,7 +87,7 @@ module Inkplot
           text = escape(element[:text])
           rotate = element[:rotate] ? %( transform="rotate(#{n(element[:rotate])} #{n(element[:x])} #{n(element[:y])})") : ""
           anchor = { start: "start", middle: "middle", end: "end" }.fetch(element[:anchor] || :start)
-          %(<text x="#{n(element[:x])}" y="#{n(element[:y])}" fill="#{attr(element[:fill])}" text-anchor="#{anchor}" font-size="#{n(element[:size] || 12)}" font-family="#{font_family}"#{rotate}>#{text}</text>)
+          %(<text x="#{n(element[:x])}" y="#{n(element[:y])}" fill="#{attr(element[:fill])}" text-anchor="#{anchor}" font-size="#{n(element[:size])}" font-family="#{font_family}"#{rotate}>#{text}</text>)
         end
       end
 

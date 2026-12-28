@@ -1169,7 +1169,7 @@ module Inkplot
       legend_items = series.each_with_index.filter_map { |item, index| [item.label, series_colors[index], item.type] if item.label }
       legend_items.uniq!(&:first)
       legend_width = legend_items.map { |label, *| TextMetrics.width(label, 11) }.max.to_f.ceil + 30
-      show_legend = legend_items.length > 1 || (legend_items.length == 1 && builder.legend_options[:show_single])
+      show_legend = legend_items.length > 1
       legend_beside = show_legend && !LEGENDS_OVER_PLOT.include?(builder.legend_options[:position])
       right = legend_beside ? legend_width + 18 : 18
       if y2_scale
