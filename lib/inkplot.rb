@@ -71,8 +71,6 @@ module Inkplot
 
     def sparkline(values)
       values = values.filter_map { |value| Data.number(value) }
-      return "" if values.empty?
-
       low, high = values.minmax
       glyphs = "▁▂▃▄▅▆▇█"
       return glyphs[3] * values.length if low == high

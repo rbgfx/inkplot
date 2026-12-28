@@ -206,4 +206,62 @@ RSpec.describe "The layout of Inkplot charts" do
       end
     end.to raise_error(ArgumentError, /histogram cannot share/)
   end
+
+  it "puts a pie and the list of its slices in the middle" do
+    shares = { "a" => 25, "bcd" => 75 }
+    # The longest name, "bcd (75%)", takes 58 pixels, and its color 22 more. 18 pixels are free at each side and in between.
+    pie = Inkplot.pie(shares).scene(width: 640, height: 360)
+    center = [((640 - 80 - 18 - 324) / 2) + 162, 180]
+    points = pie.marks.select { |mark| mark[:class] == "pie-slice" }.map { |mark| mark[:points] }
+    expect(points[0][0]).to match([be_within(1e-9).of(center[0]), be_within(1e-9).of(18)])
+    expect(points[0][-2]).to match([be_within(1e-9).of(center[0] + 162), be_within(1e-9).of(180)])
+    points.each do |arc|
+      expect(arc.pop).to eq(center)
+      expect(arc).to all(satisfy { |x, y| (Math.hypot(x - center[0], y - 180) - 162).abs < 1e-9 })
+      # Steps of two degrees look round.
+      expect(arc.each_cons(2).map { |(x0, y0), (x1, y1)| Math.hypot(x1 - x0, y1 - y0) }.max).to be <= (2 * 162 * Math.sin(Math::PI / 180)) + 1e-9
+    end
+    left = center[0] + 162 + 18
+    expect(pie.clip).to eq([0, 0, 640, 360])
+    expect(pie.elements.map { |element| element.values_at(:type, :x, :y, :width, :height, :text, :size) }).to eq([
+                                                                                                                   [:rect, 0, 0, 640, 360, nil, nil],
+                                                                                                                   [:rect, left, 165, 12, 12, nil, nil], [:text, left + 20, 175, nil, nil, "a (25%)", 11],
+                                                                                                                   [:rect, left, 183, 12, 12, nil, nil], [:text, left + 20, 193, nil, nil, "bcd (75%)", 11]
+                                                                                                                 ])
+
+    # A list takes up to half of the width, and a title 22 pixels of the height.
+    narrow = Inkplot.pie({ "a" * 40 => 1 }, title: "b" * 40).scene(width: "240", height: "160")
+    expect(narrow.marks[0][:points][0]).to match([be_within(1e-9).of(18 + 22), be_within(1e-9).of(40 + 51 - 22)])
+    # 120 pixels fit 18 letters of 6.38, and 200 pixels fit 22 letters of 8.7.
+    expect(narrow.elements.filter_map { |element| element[:text] }).to eq(["#{"b" * 19}...", "#{"a" * 15}..."])
+    expect(narrow.elements.select { |element| element[:text] }.map { |text| text.values_at(:x, :y, :size) }).to eq([[120, 22, 15], [18 + 44 + 18 + 20, 95, 11]])
+  end
+
+  it "refuses pies without room for the slices" do
+    pie = ->(count, width, height) { Inkplot.pie(Array.new(count) { |index| ["abc"[index % 3], 1] }).scene(width:, height:) }
+    # "a (50%)" needs 45 pixels, its color 22, and the smallest pie 20 with 18 at each side.
+    [[2, 141, 200], [3, 200, 100], [4, 200, 108]].each { |arguments| expect { pie.call(*arguments) }.not_to raise_error }
+    [[2, 140, 200], [2, 120, 200], [4, 200, 107]].each { |arguments| expect { pie.call(*arguments) }.to raise_error(ArgumentError, /too small for the slices/) }
+    [[1, 119, 200], [1, 200, 99]].each { |arguments| expect { pie.call(*arguments) }.to raise_error(ArgumentError, /at least 120×100/) }
+  end
+
+  it "separates the slices of a pie that are wider than the gap" do
+    gaps = ->(shares) { Inkplot.pie(shares.each_with_index.map { |share, index| [index, share] }).scene(width: 640, height: 360).marks.count { |mark| mark[:class] == "pie-gap" } }
+    # The circle has a length of 1018 pixels, so 39 of 10,000 parts have less than four of them, and 40 have more.
+    expect(gaps.call([4000, 39, 5921, 40])).to eq(2)
+    expect(gaps.call([4000, 48, 5912, 40])).to eq(4)
+  end
+
+  it "warns about more slices than colors" do
+    expect { Inkplot.pie([1] * 8) }.not_to output.to_stderr
+    expect { Inkplot.pie([1] * 9) }.to output(/eight slices/).to_stderr
+  end
+
+  it "takes the size and the theme of every kind of chart" do
+    charts = [Inkplot.histogram([1, 2], width: 300, height: 200, theme: :dark), Inkplot.bar([1, 2], width: 300, height: 200, theme: :dark), Inkplot.pie([1, 2], width: 300, height: 200, theme: :dark)]
+    drawn = charts.map { |chart| chart.scene(width: chart.width, height: chart.height) }
+    expect(drawn.map { |scene| [scene.width, scene.height] }.uniq).to eq([[300, 200]])
+    expect(drawn.map(&:background).uniq).to eq([Inkplot.line([1, 2], theme: :dark).scene(width: 300, height: 200).background])
+    expect(drawn[0].background).not_to eq(Inkplot.histogram([1, 2]).scene(width: 300, height: 200).background)
+  end
 end
