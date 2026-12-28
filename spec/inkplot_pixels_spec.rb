@@ -96,11 +96,62 @@ RSpec.describe "The pixels of a PNG file" do
     end
   end
 
+  it "are those of a sharp corner, which is cut off when it is longer than four times the width" do
+    { [[10, 25.9], [16, 8], [19, 25.9]] => :bevel, [[9, 26], [16, 8], [21, 26]] => :miter }.each do |points, drawn|
+      shapes = points.each_cons(2).map { |first, last| segment(first, last, 2) } << corner(*points, 2, drawn)
+      expect_same(scene(marks: [{ type: :line, points:, stroke: "#04a", width: 2 }]), [[any(shapes), [0, 0x44, 0xAA, 255], [4.3, 3.2, 35.6, 26.9]]], message: points.inspect)
+    end
+  end
+
+  it "keep every point of a dashed line, and what a dense line touches in each column" do
+    points = [[20, 25], [20.1, 5], [20.2, 25], [20.3, 5], [20.4, 25], [20.45, 15]]
+    lengths = points.each_cons(2).map { |(x0, y0), (x1, y1)| Math.hypot(x1 - x0, y1 - y0) }
+    shapes = points.each_cons(2).with_index.map do |(first, last), index|
+      whole = segment(first, last, 1)
+      before = lengths.first(index).sum
+      ->(x, y) { whole.call(x, y) && (before + Math.hypot(x - first[0], y - first[1])) % 9 < 5 }
+    end
+    expect_same(scene(marks: [{ type: :line, points:, stroke: "#905", width: 1, dash: true }]), [[any(shapes), [0x99, 0, 0x55, 255], [4.3, 3.2, 35.6, 26.9]]])
+    run = [[0.1, 5], [0.2, 9], [0.3, 1], [0.4, 4], [0.6, 3]]
+    expect(Inkplot::Renderers::Raster.thin([*run, [1.2, 0], [1.3, 7]])).to eq([*run.values_at(0, 1, 2, 4), [1.2, 0], [1.3, 7]])
+  end
+
+  it "are the average of four, in which colors count as much as their alpha" do
+    average = ->(*colors) { Inkplot::Renderers::PNG.send(:downsample, Tessel::Image.from_rgba(2, 2, colors.flatten.pack("C*"))).bytes.bytes }
+    [
+      [[200, 100, 50, 255], [10, 20, 30, 128], [90, 255, 0, 1], [0, 0, 255, 254]], [[9, 8, 7, 1]] * 4, [[250, 130, 3, 255], [1, 2, 3, 255], [4, 5, 6, 255], [7, 8, 9, 255]],
+      [[250, 130, 3, 254], [1, 2, 3, 255], [4, 5, 6, 255], [7, 8, 9, 255]]
+    ].each do |colors|
+      alpha = colors.sum(&:last)
+      expect(average.call(*colors)).to eq([0, 1, 2].map { |channel| colors.sum { |color| color[channel] * color[3] }.fdiv(alpha).round } << alpha.fdiv(4).round)
+    end
+    expect([average.call(*[[9, 8, 7, 0]] * 4), average.call([1, 2, 3, 0], *[[9, 8, 7, 0]] * 3)]).to eq([[0] * 4] * 2)
+  end
+
+  it "have usual values for what an element leaves out" do
+    line = { type: :line, points: [[6, 6], [30, 20]], stroke: "#04a" }
+    text = { type: :text, x: 8, y: 20, text: "LF", fill: "#04a" }
+    [[line, { width: 1, cap: :butt, join: :miter }], [text, { size: 12, anchor: :start }]].each do |element, defaults|
+      expect(pixels(scene(marks: [element]))).to eq(pixels(scene(marks: [element.merge(defaults)])))
+    end
+    [{ **line, points: [[6, 6]] }, { type: :polygon, points: [[6, 6], [30, 20]], fill: "#04a" }, { **text, text: nil }].each { |element| expect(pixels(scene(marks: [element])).uniq).to eq([[255] * 4]) }
+    svg = Inkplot::Renderers::SVG.render(scene(marks: [line, { **line, points: [[6, 6]] }, { type: :polygon, points: [[1, 1], [2, 2], [3, 1]], fill: "red" }, { type: :circle, cx: 1, cy: nil, r: 3, fill: "red" }]))
+    expect(svg.scan(/stroke-width="[^"]*"|fill-opacity="[^"]*"|cy="[^"]*"/)).to eq(['stroke-width="1"', 'fill-opacity="1"', 'cy="0"', 'stroke-width="0"'])
+  end
+
+  it "have the color of three, four, six, or eight digits" do
+    { "#04a" => [0, 0x44, 0xAA], "#04af" => [0, 0x44, 0xAA], "#0044aa" => [0, 0x44, 0xAA], "#0044aa00" => [255] * 3, "Navy" => [0, 0, 128] }.each do |fill, color|
+      expect(pixels(scene(marks: [{ type: :rect, x: 0, y: 0, width: 40, height: 30, fill: }]))[(15 * 40) + 20]).to eq([*color, 255]), fill
+    end
+    ["#12345", "#12345g", "nocolor", "#1234567"].each { |fill| expect { pixels(scene(marks: [{ type: :rect, x: 9, y: 9, width: 1, height: 1, fill: }])) }.to raise_error(ArgumentError, "unsupported PNG color: #{fill}") }
+  end
+
   it "are those of points and their borders, whole at the edge" do
     clip = [10, 10, 30, 20]
     [[20, 15, 4], [20.3, 14.8, 3.7], [11, 19, 5.25], [38, 28.6, 4], [1, 2, 6]].each do |x, y, radius|
       plain = { type: :circle, cx: x, cy: y, r: radius, fill: "#cc7700" }
       expect_same(scene(marks: [plain], clip:), [[disk([x, y], radius), [0xcc, 0x77, 0, 255]]], message: [x, y, radius].inspect)
+      expect_same(scene(marks: [{ **plain, r: 1, stroke: "#003", stroke_width: 3 }], clip:), [[disk([x, y], 2.5), [0, 0, 0x33, 255]]])
       expect_same(scene(marks: [{ **plain, opacity: 0.4 }], clip:), [[disk([x, y], radius), [0xcc, 0x77, 0, 102]]], scale: 2, message: "#{[x, y, radius]} clear")
       expect_same(scene(marks: [{ **plain, stroke: "#003", stroke_width: 1.5 }], clip:), [[disk([x, y], radius + 0.75), [0, 0, 0x33, 255]], [disk([x, y], radius - 0.75), [0xcc, 0x77, 0, 255]]], message: "#{[x, y, radius]} border")
     end
@@ -140,7 +191,7 @@ RSpec.describe "The pixels of a PNG file" do
     letters = [%w[10000 10000 10000 10000 10000 10000 11111], %w[11111 10000 10000 11110 10000 10000 10000]]
     dots = letters.each_with_index.flat_map { |rows, letter| rows.each_with_index.flat_map { |row, down| row.each_char.with_index.filter_map { |dot, across| [across + (letter * 6), down] if dot == "1" } } }
     clip = [6, 5, 30, 24]
-    [[9, 15, 20, :start, nil], [18, 20, 22, :middle, nil], [9, 34, 11, :end, nil], [9, 8, 19, nil, 0], [18, 24, 15, :middle, -90], [9, 11, 21, :end, -90], [9, 11.5, 21.5, :start, 90]].each do |size, x, y, anchor, rotate|
+    [[9, 15, 20, :start, nil], [18, 20, 22, :middle, nil], [9, 34, 11, :end, nil], [9, 8, 19, nil, 0], [18, 24, 15, :middle, -90], [9, 11, 21, :end, -90], [9, 11.5, 21.5, :start, 90], [18, 8, 15, :middle, -90], [18, 36, 15, :middle, -90]].each do |size, x, y, anchor, rotate|
       # The lines of the font are nine dots high, and seven of them are above the baseline. Letters are six dots wide.
       dot = size / 9
       start = { end: 12, middle: 6 }.fetch(anchor, 0)

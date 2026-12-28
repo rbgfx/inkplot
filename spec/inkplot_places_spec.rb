@@ -117,7 +117,7 @@ RSpec.describe "The places and limits of Inkplot charts" do
     end
 
     it "that lean to the left get up to 130 pixels" do
-      left = ->(count, names) { scene(width: 640, height: 640) { |plot| plot.line(Array.new(count) { |index| "#{index}".ljust(names, "n") }, [1] * count) }.clip.first }
+      left = ->(count, names) { scene(width: 640, height: 640) { |plot| plot.line(Array.new(count) { |index| index.to_s.ljust(names, "n") }, [1] * count) }.clip.first }
       expect(left.call(60, 90)).to eq(130)
       # The middle of the first of 60 categories is 1/120 of the plot away from its edge.
       expect(left.call(60, 20)).to eq(((((116 * Math.sqrt(0.5)).ceil + 12) - (622 / 120.0)) / (1 - (1 / 120.0))).ceil)

@@ -159,6 +159,26 @@ RSpec.describe "Inkplot PNG output" do
     Inkplot.config.font = previous_font
   end
 
+  it "draws text with a font of twice the size, whose pixels it averages" do
+    previous_font = Inkplot.config.font
+    skip "tessel and glyphic are not on the load path" unless raster_dependencies?
+
+    path = ["/System/Library/Fonts/Supplemental/Arial.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"].find { |file| File.file?(file) }
+    skip "no test TrueType font is installed" unless path
+
+    Inkplot.config.font = path
+    font = Glyphic.load(path, size: 26, antialias: true)
+    expected = Tessel::Image.new(120, 60, fill: "#ffffff")
+    layer = Tessel::Image.new(*font.measure("Ag"))
+    font.draw(layer, 0, 0, "Ag", color: [0, 0x44, 0xAA, 255])
+    expected.blit(layer, 10, 40 - font.ascent, blend: :alpha)
+    scene = Inkplot::Scene.new(width: 60, height: 30, background: "#FFFFFF", clip: [0, 0, 60, 30], marks: [],
+                               elements: [{ type: :rect, x: 0, y: 0, width: 60, height: 30, fill: "#FFFFFF" }, { type: :text, x: 5, y: 20, text: "Ag", size: 13, fill: "#04a" }])
+    expect(Inkplot::Renderers::PNG.render(scene).bytes).to eq(Inkplot::Renderers::PNG.send(:downsample, expected).bytes)
+  ensure
+    Inkplot.config.font = previous_font
+  end
+
   it "fills the parts of a line like any other polygon" do
     skip "tessel and glyphic are not on the load path" unless raster_dependencies?
 
@@ -225,6 +245,8 @@ RSpec.describe "Inkplot PNG output" do
     expect { unicode_chart.to_png }.to output(/\AInkplot draws \? for 日 本 語 in PNG files; set Inkplot\.config\.font to a font with these characters\.( Find one with: glyphic fonts --for '日本語')?\n\z/).to_stderr
     many = Inkplot.plot(title: "一二三四五六七八九十百千") { |plot| plot.line([0, 1], [1, 2]) }
     expect { many.to_png }.to output(/ for 一 二 三 四 五 六 七 八 九 十 in PNG files; [^百]*\z/).to_stderr
+    expect { many.to_png }.to output(/ Find one with: glyphic fonts --for '一二三四五六七八九十'\n\z/).to_stderr if Glyphic.respond_to?(:system_fonts)
+    expect { Inkplot.plot { |plot| plot.line([0, 1], [1, 2]).annotate(0, 1, "日") }.to_png }.to output(/ for 日 in PNG files/).to_stderr
     expect { Inkplot.plot(title: "é") { |plot| plot.line([0, 1], [1, 2]) }.to_png }.not_to output.to_stderr
   ensure
     Inkplot.config.font = previous_font
