@@ -318,10 +318,7 @@ begin
   ARGV[0] = "--help" if ARGV.first == "help"
   parser.parse!(ARGV)
   type, path, extra = ARGV
-  if type.nil?
-    warn parser
-    exit 1
-  end
+  abort parser.to_s if type.nil?
   raise ArgumentError, "unknown type: #{type}; use #{TYPES.keys.join(", ")}" unless TYPES.key?(type)
 
   useless = (options.keys & TYPES.values.flatten) - TYPES[type]
@@ -344,11 +341,9 @@ begin
   chart = chart(type, records, options)
   output == "-" ? $stdout.binmode.write(chart.to_png) : puts(chart.save(output))
 rescue OptionParser::ParseError, ArgumentError, SystemCallError, EncodingError, JSON::ParserError, LoadError => e
-  warn "inkplot: #{e.message.sub(/ @ \w+(?= - )/, "")}"
-  exit 1
+  abort "inkplot: #{e.message.sub(/ @ \w+(?= - )/, "")}"
 rescue StandardError => e
   raise unless defined?(CSV::MalformedCSVError) && e.is_a?(CSV::MalformedCSVError)
 
-  warn "inkplot: #{e.message}"
-  exit 1
+  abort "inkplot: #{e.message}"
 end
