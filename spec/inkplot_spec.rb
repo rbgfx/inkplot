@@ -1089,6 +1089,28 @@ RSpec.describe Inkplot do
     end
   end
 
+  it "writes the labels of colored parts inside of them, and draws an area with one position as points" do
+    require "glyphic"
+    marks = Inkplot.plot do |plot|
+      plot.line([0, 10], [0, 100])
+      plot.vspan(2..4, label: "warm")
+      plot.hspan(20..40, label: "goal")
+      plot.vspan(6..7)
+    end.scene(width: 400, height: 300).marks
+    spans = marks.select { |mark| mark[:class] == "span" }.map { |mark| mark[:points].transpose.map(&:minmax) }
+    labels = marks.select { |mark| %w[warm goal].include?(mark[:text]) }
+    expect([spans.length, labels.map { |mark| mark[:text] }]).to eq([3, %w[warm goal]])
+    spans.zip(labels).first(2).each do |((left, right), (top, bottom)), label|
+      width = Glyphic.default.text_width(label[:text]) * 11 / 12.0
+      expect(label[:anchor] == :start ? [label[:x], label[:x] + width] : [label[:x] - width, label[:x]]).to all(be_between(left, right))
+      expect([label[:y] - 9, label[:y]]).to all(be_between(top, bottom))
+    end
+
+    stacked = Inkplot.plot { |plot| [3, 4].each { |value| plot.area(["a"], [value], stacked: true) } }
+    expect(stacked.to_svg.scan("lone-point").size).to eq(2)
+    expect(Inkplot.pie({ "a" => 999, "b" => 1 }).to_svg).to include("(<1%)").or include("(&lt;1%)")
+  end
+
   it "draws scatter points with a chosen radius" do
     radii = ->(chart) { REXML::XPath.match(REXML::Document.new(chart.to_svg), "//*[@class='series-point']").map { |point| point.attributes["r"] } }
     expect(radii.call(Inkplot.scatter([1, 2], [3, 4], radius: 1.5))).to eq(%w[1.5 1.5])
