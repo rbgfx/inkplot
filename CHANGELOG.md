@@ -4,6 +4,9 @@
 
 - Print errors of the command also with `RUBYOPT=-W0`, which turns warnings off.
 - Draw the cells of a heatmap with many columns without gaps. With 300 columns almost half of each row was empty, and with more columns than pixels all of it. Bars take the exact width of their categories too.
+- Draw lines in PNG files as in SVG files. Sharp corners had a notch at their base, and spikes that SVG cuts off.
+- Draw points and round ends of lines in PNG files as circles. They were half a pixel too wide, and some had a stray pixel below them.
+- Draw text in PNG files at its exact place, which makes most small text sharper. It was up to half a pixel too far to the right and too low.
 
 ## [0.10.0] - 2026-12-28
 

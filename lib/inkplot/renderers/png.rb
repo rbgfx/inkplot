@@ -137,17 +137,17 @@ module Inkplot
         top = [0, (cy - radius).floor].max
         bottom = [image.height - 1, (cy + radius).ceil].min
         if clip
-          top = [top, clip[1].floor].max
-          bottom = [bottom, clip[3].ceil - 1].min
+          top = [top, clip[1]].max
+          bottom = [bottom, clip[3] - 1].min
         end
         (top..bottom).each do |y|
           dy = y + 0.5 - cy
           half_width = Math.sqrt([(radius * radius) - (dy * dy), 0].max)
-          left = [0, (cx - half_width).ceil].max
-          right = [image.width - 1, (cx + half_width).floor].min
+          left = [0, (cx - half_width - 0.5).ceil].max
+          right = [image.width - 1, (cx + half_width - 0.5).floor].min
           if clip
-            left = [left, clip[0].floor].max
-            right = [right, clip[2].ceil - 1].min
+            left = [left, clip[0]].max
+            right = [right, clip[2] - 1].min
           end
           image.fill_rect(left, y, right - left + 1, 1, pixels, blend: :alpha) if left <= right
         end
@@ -162,11 +162,12 @@ module Inkplot
         anchor = { start: 0, middle: mask.width / 2.0, end: mask.width }.fetch(element[:anchor] || :start)
         pivot_x = element[:x] * factor
         pivot_y = element[:y] * factor
-        return blit_mask(image, mask, (pivot_x + 0.5 - anchor).round, (pivot_y + 0.5 - ascent).round, clip) unless element[:rotate]
+        return blit_mask(image, mask, (pivot_x + 0.5 - anchor).floor, (pivot_y + 0.5 - ascent).floor, clip) unless element[:rotate]
 
         angle = element[:rotate] * Math::PI / 180
-        cosine = Math.cos(angle)
-        sine = Math.sin(angle)
+        # Exact values for a right angle, so that errors do not tear a letter apart.
+        cosine = Math.cos(angle).round(12)
+        sine = Math.sin(angle).round(12)
         bytes = mask.bytes
         mask.height.times do |row|
           mask.width.times do |column|
@@ -174,8 +175,8 @@ module Inkplot
 
             local_x = column + 0.5 - anchor
             local_y = row + 0.5 - ascent
-            x = (pivot_x + (local_x * cosine) - (local_y * sine)).round
-            y = (pivot_y + (local_x * sine) + (local_y * cosine)).round
+            x = (pivot_x + (local_x * cosine) - (local_y * sine)).floor
+            y = (pivot_y + (local_x * sine) + (local_y * cosine)).floor
             next if clip && !(x >= clip[0] && x < clip[2] && y >= clip[1] && y < clip[3])
 
             image.blit(mask, x, y, sx: column, sy: row, w: 1, h: 1)
@@ -410,14 +411,12 @@ module Inkplot
 
           cap = (element[:cap] || :butt).to_sym
           join = (element[:join] || :miter).to_sym
-          [points.first, points.last].each { |x, y| PNG.send(:circle_pixels, image, x, y, width / 2, color, clip) } if cap == :round
+          [points.first, points.last].each { |x, y| PNG.send(:circle_pixels, image, x, y, width / 2, color, inside) } if cap == :round
           case join
           when :round
-            points[1...-1].each { |x, y| PNG.send(:circle_pixels, image, x, y, width / 2, color, clip) }
-          when :miter
-            points.each_cons(3) { |previous, current, following| miter_join(image, previous, current, following, width, rgba, inside) }
-          when :bevel
-            points.each_cons(3) { |previous, current, following| bevel_join(image, previous, current, following, width, rgba, inside) }
+            points[1...-1].each { |x, y| PNG.send(:circle_pixels, image, x, y, width / 2, color, inside) }
+          else
+            points.each_cons(3) { |previous, current, following| corner_join(image, previous, current, following, width, rgba, inside, miter: join == :miter) }
           end
         end
 
@@ -433,7 +432,8 @@ module Inkplot
         end
         private_class_method :segment_polygon
 
-        def miter_join(image, previous, current, following, width, color, clip)
+        # Fills the gap on the outside of a turn. Like SVG, it cuts corners that are longer than four times the width.
+        def corner_join(image, previous, current, following, width, color, clip, miter:)
           first = unit(previous, current)
           second = unit(current, following)
           return unless first && second
@@ -441,19 +441,15 @@ module Inkplot
           cross = (first[0] * second[1]) - (first[1] * second[0])
           return if cross.abs < 1e-9
 
-          half = width / 2
-          first_normal = [-first[1], first[0]]
-          second_normal = [-second[1], second[0]]
-          [-1, 1].each do |side|
-            a = [current[0] + (first_normal[0] * half * side), current[1] + (first_normal[1] * half * side)]
-            b = [current[0] + (second_normal[0] * half * side), current[1] + (second_normal[1] * half * side)]
-            t = (((b[0] - a[0]) * second[1]) - ((b[1] - a[1]) * second[0])) / cross
-            corner = [a[0] + (first[0] * t), a[1] + (first[1] * t)]
-            corner = current if Math.hypot(corner[0] - current[0], corner[1] - current[1]) > width * 4
-            PathFiller.convex(image, [a, corner, b], color, clip:)
-          end
+          half = width / 2 * (cross <=> 0)
+          a = [current[0] + (first[1] * half), current[1] - (first[0] * half)]
+          b = [current[0] + (second[1] * half), current[1] - (second[0] * half)]
+          t = (((b[0] - a[0]) * second[1]) - ((b[1] - a[1]) * second[0])) / cross
+          corner = [a[0] + (first[0] * t), a[1] + (first[1] * t)]
+          sharp = Math.hypot(corner[0] - current[0], corner[1] - current[1]) > width * 2
+          PathFiller.convex(image, miter && !sharp ? [current, a, corner, b] : [current, a, b], color, clip:)
         end
-        private_class_method :miter_join
+        private_class_method :corner_join
 
         def unit(first, last)
           dx = last[0] - first[0]
@@ -462,21 +458,6 @@ module Inkplot
           length.zero? ? nil : [dx / length, dy / length]
         end
         private_class_method :unit
-
-        def bevel_join(image, previous, current, following, width, color, clip)
-          first = unit(previous, current)
-          second = unit(current, following)
-          return unless first && second
-
-          first_normal = [-first[1], first[0]]
-          second_normal = [-second[1], second[0]]
-          [-1, 1].each do |side|
-            a = [current[0] + (first_normal[0] * width * side / 2), current[1] + (first_normal[1] * width * side / 2)]
-            b = [current[0] + (second_normal[0] * width * side / 2), current[1] + (second_normal[1] * width * side / 2)]
-            PathFiller.convex(image, [current, a, b], color, clip:)
-          end
-        end
-        private_class_method :bevel_join
 
         def dashed(points, dash, gap)
           result = []
