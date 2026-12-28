@@ -28,9 +28,7 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler: default
-          bundler-cache: false
-      - name: Install dependencies
-        run: bundle install --full-index
+          bundler-cache: true
       - name: Run verification
         run: bundle exec rake verify
       - name: Verify optional PNG renderer
