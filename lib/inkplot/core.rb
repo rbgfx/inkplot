@@ -1192,7 +1192,7 @@ module Inkplot
       # A label at 45 degrees needs only its line height along the axis.
       tick_stride = ((rotate_ticks ? 14 : longest_tick + 4) / tick_gap).ceil.clamp(1, [x_ticks.length, 1].max)
       shown_ticks = x_ticks.each_index.select { |index| (index % tick_stride).zero? }
-      raise ArgumentError, "chart dimensions are too small for labels or legend" if plot_width <= 0 || height - top - bottom <= 0
+      raise ArgumentError, "chart dimensions are too small for labels or legend" if plot_width <= 0
 
       x_scale.range = axis_range([left, width - right], x_options)
       y_scale.range = axis_range([height - bottom, top], y_options)
@@ -1203,8 +1203,6 @@ module Inkplot
 
       y_ticks.each do |tick|
         y = y_scale.map(tick)
-        next unless y
-
         elements << { type: :line, class: "grid-line", points: [[left, y], [width - right, y]], stroke: colors[:grid], width: 1 } unless heatmap
         elements << { type: :text, x: left - 8, y: y + 4, text: TextMetrics.fit(y_label.call(tick), y_label_width, 11), fill: colors[:axis], anchor: :end, size: 11 }
       end
@@ -1212,8 +1210,6 @@ module Inkplot
         next unless shown_ticks.include?(index)
 
         x = x_scale.map(tick)
-        next unless x
-
         room = rotate_ticks ? [x_label_width, (x - 11) * Math.sqrt(2)].min : x_label_width
         label = TextMetrics.fit(x_label.call(tick), room, 10)
         elements << { type: :line, class: "grid-line", points: [[x, top], [x, height - bottom]], stroke: colors[:grid], width: 1 } if band && !heatmap
@@ -1280,7 +1276,7 @@ module Inkplot
         if banded?(item)
           current_bar_index = bar_index
           bar_index += 1
-          total = [bars.length, 1].max
+          total = bars.length
         end
         if item.type == :box
           category_scale, value_scale = item.options[:horizontal] ? [y_scale, x_scale] : [x_scale, y_scale]
