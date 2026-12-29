@@ -289,4 +289,72 @@ RSpec.describe "The places and limits of Inkplot charts" do
       expect([place.call(12, 5), place.call(5, 12), place.call(12, 5, anchor: :middle)]).to eq([[762, 168, :start], [342, -42, :start], [762, 168, :middle]])
     end
   end
+
+  it "counts a value on the last border in the last bin" do
+    counts = Inkplot::Builder.new.histogram([0, 1, 2, 2], bins: [0, 1, 2]).series.first.points.map { |point| point[:y] }
+    expect(counts).to eq([1, 3])
+  end
+
+  it "needs both names for the columns of a heatmap" do
+    expect { Inkplot.heatmap([{ a: 1, v: 2 }], x: :a, value: :v).to_svg }.to raise_error(ArgumentError, /heatmap needs a hash of rows/)
+  end
+
+  it "has one tick for each power on a logarithmic axis on both sides of one" do
+    expect(Inkplot::Ticks.log(0.001, 1000)).to eq([0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0])
+  end
+
+  it "writes shares along the bars, whichever way they go" do
+    vertical, horizontal = [false, true].map do |flat|
+      labels = scene { |plot| [1, 3].each { |value| plot.bar([2020, 2021], [value, value], stacked: :percent, horizontal: flat) } }.elements
+      texts(labels).group_by { |text| text[:anchor] }.transform_values { |list| list.map { |text| text[:text] } }
+    end
+    expect(vertical[:middle]).to eq(%w[2020 2021])
+    expect(vertical[:end]).to include("0%", "100%")
+    expect(horizontal[:middle]).to include("0%", "100%")
+    expect(horizontal[:end]).to eq(%w[2020 2021])
+  end
+
+  it "makes room for stacked bars on the right axis" do
+    bars = named(marks { |plot| [30, 40].each { |value| plot.bar(%w[a], [value], stacked: true, axis: :y2) }.then { plot.line(%w[a], [1]) } }, "bar-mark")
+    expect(bars.map { |bar| bar[:y] }.min).to be >= 18
+    expect((bars[0][:height] / bars[1][:height]).round(2)).to eq(0.75)
+  end
+
+  it "gives a band the color of the next line, also when the line has its own" do
+    colors = [nil, "#FF0000"].map do |color|
+      marks { |plot| plot.band([0, 1], [0, 1], [2, 3]).line([1, 2], color:).line([3, 4]) }.map { |mark| mark[:fill] || mark[:stroke] }
+    end
+    first, second = Inkplot::Theme::PALETTE
+    expect(colors).to eq([[first, first, second], ["#FF0000", "#FF0000", second]])
+  end
+
+  it "writes the text of a dot below it when there is no room above" do
+    top, middle = [9.9, 5].map do |value|
+      marks do |plot|
+        axes(plot)
+        plot.scatter([5], [value]).annotate(5, value, "here", anchor: :middle)
+      end.then { |list| texts(list).first[:y] - list.find { |mark| mark[:type] == :circle }[:cy] }
+    end
+    expect([top, middle].map { |distance| distance.round(2) }).to eq([17, -8])
+  end
+
+  it "keeps both ends, the lowest, and the highest point of a steep line" do
+    line = marks do |plot|
+      axes(plot)
+      plot.line([0, 0, 0, 0, 0, 0, 0, 10], [5, 1, 9, 3, 4, 5, 6, 0])
+    end.find { |mark| mark[:points] }
+    expect(line[:points].map { |_, y| ((318 - y) / 30).round(2) }).to eq([5, 1, 9, 6, 0])
+  end
+
+  it "rounds half a percent of a pie up" do
+    titles = Inkplot.pie({ "a" => 1, "b" => 199 }).to_svg.scan(/<title>([^<]*)/).flatten
+    expect(titles).to eq(["a: 1 (1%)", "b: 199 (100%)"])
+    expect(Inkplot.pie({ "a" => 1, "b" => 200 }).to_svg).to include("a: 1 (&lt;1%)")
+  end
+
+  it "warns about colors that come again from the ninth series on" do
+    draw = ->(count) { scene { |plot| count.times { |index| plot.line([index, 1]) } } }
+    expect { draw.call(8) }.not_to output.to_stderr
+    expect { draw.call(9) }.to output(/cycles its eight-color palette/).to_stderr
+  end
 end
